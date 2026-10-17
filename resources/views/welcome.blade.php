@@ -29,13 +29,13 @@
             <!-- Navigasi Tengah -->
             <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600">
                 <a href="#fitur" class="hover:text-blue-600 transition">Fitur</a>
-                <a href="#katalog" class="hover:text-blue-600 transition">Katalog Lintas UKM</a>
+                <a href="#katalog" class="hover:text-blue-600 transition">Katalog</a>
             </nav>
 
             <!-- Tombol Aksi Kanan -->
             <div class="flex items-center gap-3">
                 <a href="#" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-blue-400 bg-white hover:bg-blue-50 text-blue-600 text-sm font-medium rounded-lg transition shadow-sm">
-                    🤖 Tanya AI
+                    Tanya AI
                 </a>
 
                 @if (Route::has('login'))
