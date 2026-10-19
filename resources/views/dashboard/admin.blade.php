@@ -28,12 +28,17 @@
     showModalPinjam: false,
     showModalReject: false,
     showModalCancel: false,
+    showModalProfile: false,
     editData: { id: '', nama_alat: '', kategori: '' },
     pinjamData: { id: '', nama_alat: '', nama_organisasi: '' },
     rejectData: { id: '', nama_alat: '' },
-    cancelData: { id: '', nama_alat: '' }
-}" ... class="bg-[#F8FAFC] text-gray-900 font-sans antialiased min-h-screen flex flex-col justify-between">
-
+    cancelData: { id: '', nama_alat: '' },
+    profileData: { 
+        name: '{{ auth()->user()->name }}', 
+        nama_ukm: '{{ auth()->user()->nama_ukm ?? '' }}', 
+        no_hp: '{{ auth()->user()->no_hp ?? '' }}' 
+    }
+}" class="bg-[#F8FAFC] text-gray-900 font-sans antialiased min-h-screen flex flex-col justify-between">
     <!-- NAVBAR HEADER -->
     <header class="w-full bg-white border-b border-gray-200 px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-0 z-50 shadow-sm">
         <a href="{{ url('/') }}" class="flex items-center gap-2.5">
@@ -44,10 +49,17 @@
         </a>
 
         <div class="flex items-center gap-3">
+            <!-- Badge Nama UKM / Admin -->
             <div class="px-3.5 py-1.5 border border-blue-200 text-blue-700 text-xs sm:text-sm font-semibold rounded-full bg-blue-50/70 flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-                Admin {{ auth()->user()->nama_ukm ?? 'Organisasi' }}
+                Admin {{ Auth::user()->nama_ukm ?? Auth::user()->name }}
             </div>
+
+            <!-- Tombol Edit Profil -->
+            <button type="button" @click="showModalProfile = true" class="px-3 py-1.5 border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs sm:text-sm font-semibold transition shadow-sm flex items-center gap-1">
+                ✏️ Edit Profil
+            </button>
+
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit" class="px-4 py-1.5 border border-gray-300 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50 transition shadow-sm">
@@ -56,7 +68,6 @@
             </form>
         </div>
     </header>
-
     <!-- MAIN CONTENT -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1">
 
@@ -651,6 +662,47 @@
                         </button>
                         <button type="submit" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow-sm">
                             Konfirmasi Batalkan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- MODAL EDIT PROFIL ADMIN -->
+        <div x-show="showModalProfile" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" x-cloak x-transition>
+            <div @click.away="showModalProfile = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
+                <div class="flex justify-between items-center mb-4 border-b pb-3">
+                    <h3 class="text-base font-bold text-gray-900">✏️ Edit Profil Admin Organisasi</h3>
+                    <button @click="showModalProfile = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
+                </div>
+
+                <form method="POST" action="{{ route('profile.update') }}">
+                    @csrf
+                    @method('PATCH')
+
+                    <!-- PENTING: Email tersembunyi agar validasi Breeze tidak gagal -->
+                    <input type="hidden" name="email" value="{{ auth()->user()->email }}">
+
+                    <div class="mb-3">
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Penanggung Jawab</label>
+                        <input type="text" name="name" x-model="profileData.name" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Nama UKM / Organisasi</label>
+                        <input type="text" name="nama_ukm" x-model="profileData.nama_ukm" placeholder="Contoh: UKM Musik / BEM" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div class="mb-5">
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Nomor WhatsApp (Aktif)</label>
+                        <input type="text" name="no_hp" x-model="profileData.no_hp" placeholder="Contoh: 081234567890" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div class="flex justify-end gap-2">
+                        <button type="button" @click="showModalProfile = false" class="px-4 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50">
+                            Batal
+                        </button>
+                        <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm">
+                            Simpan Perubahan
                         </button>
                     </div>
                 </form>
