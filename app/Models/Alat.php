@@ -9,7 +9,7 @@ class Alat extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'nama_alat', 'kategori', 'status'];
+    protected $fillable = ['user_id', 'nama_alat', 'kategori', 'status', 'foto_path'];
 
     public function user()
     {

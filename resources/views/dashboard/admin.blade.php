@@ -29,6 +29,9 @@
     showModalReject: false,
     showModalCancel: false,
     showModalProfile: false,
+    showModalTambahAlat: false,
+    showModalEditAlat: false,
+    showModalProfile: false,
     editData: { id: '', nama_alat: '', kategori: '' },
     pinjamData: { id: '', nama_alat: '', nama_organisasi: '' },
     rejectData: { id: '', nama_alat: '' },
@@ -105,8 +108,8 @@
                 </button>
             </div>
 
-            <button x-show="activeTab === 'manajemen'" @click="showModalCreate = true" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition shadow-sm">
-                <span>+</span> Tambah Alat Saya
+            <button type="button" @click="showModalTambahAlat = true" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5">
+                ➕ Tambah Alat
             </button>
         </div>
 
@@ -229,6 +232,7 @@
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-gray-50/80 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                <th class="py-3.5 px-5">Foto</th>
                                 <th class="py-3.5 px-5">Nama Barang</th>
                                 <th class="py-3.5 px-5">Kategori</th>
                                 <th class="py-3.5 px-5">Status Current</th>
@@ -238,6 +242,17 @@
                         <tbody class="divide-y divide-gray-100 text-sm">
                             @forelse ($alats as $alat)
                             <tr class="hover:bg-gray-50/50 transition">
+                                <!-- KOLOM FOTO ALAT -->
+                                <td class="py-3.5 px-5">
+                                    @if($alat->foto_path)
+                                    <img src="{{ asset('storage/' . $alat->foto_path) }}" alt="{{ $alat->nama_alat }}" class="w-10 h-10 object-cover rounded-lg border border-gray-200">
+                                    @else
+                                    <div class="w-10 h-10 bg-gray-100 border border-gray-200 rounded-lg flex items-center justify-center text-gray-400 text-base">
+                                        📷
+                                    </div>
+                                    @endif
+                                </td>
+
                                 <td class="py-4 px-5 font-semibold text-gray-900">{{ $alat->nama_alat }}</td>
                                 <td class="py-4 px-5">
                                     <span class="px-2.5 py-1 bg-gray-100 text-gray-600 text-xs font-medium rounded-full">
@@ -281,7 +296,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="4" class="py-10 text-center text-sm text-gray-400">
+                                <td colspan="5" class="py-10 text-center text-sm text-gray-400">
                                     Belum ada alat inventaris yang didaftarkan.
                                 </td>
                             </tr>
@@ -454,7 +469,19 @@
                 <div x-show="searchQuery === '' || '{{ strtolower($katalog->nama_alat) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower($katalog->kategori) }}'.includes(searchQuery.toLowerCase())"
                     class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
                     <div>
-                        <div class="flex items-center justify-between mb-3">
+                        <!-- CONTAINER FOTO PRODUK -->
+                        <div class="w-full h-36 bg-gray-100 rounded-xl mb-3 overflow-hidden border border-gray-200 flex items-center justify-center relative">
+                            @if($katalog->foto_path)
+                            <img src="{{ asset('storage/' . $katalog->foto_path) }}" alt="{{ $katalog->nama_alat }}" class="w-full h-full object-cover">
+                            @else
+                            <div class="text-center p-2">
+                                <span class="text-2xl block mb-1">📷</span>
+                                <span class="text-[10px] text-gray-400 font-semibold">Tidak ada foto</span>
+                            </div>
+                            @endif
+                        </div>
+
+                        <div class="flex items-center justify-between mb-2">
                             <span class="px-2.5 py-1 bg-blue-50 text-blue-600 text-[11px] font-bold rounded-full border border-blue-100">
                                 {{ $katalog->kategori ?? 'Umum' }}
                             </span>
@@ -462,10 +489,12 @@
                                 ● Tersedia
                             </span>
                         </div>
+
                         <h3 class="font-bold text-gray-900 text-base mb-1 leading-snug">{{ $katalog->nama_alat }}</h3>
                         <p class="text-xs text-blue-600 font-semibold mb-2">
                             🏢 Pemilik: {{ $katalog->user->nama_ukm ?? $katalog->user->name }}
                         </p>
+
                         @if ($katalog->user->no_hp)
                         <a href="https://wa.me/{{ preg_replace('/^0/', '62', $katalog->user->no_hp) }}?text=Halo%20Admin%20{{ urlencode($katalog->user->nama_ukm ?? $katalog->user->name) }},%20saya%20tertarik%20meminjam%20{{ urlencode($katalog->nama_alat) }}..."
                             target="_blank"
@@ -476,7 +505,7 @@
                     </div>
 
                     <button @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ $katalog->nama_alat }}', nama_organisasi: '{{ $katalog->user->nama_ukm ?? $katalog->user->name }}' }; showModalPinjam = true"
-                        class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shadow-sm flex items-center justify-center gap-1">
+                        class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shadow-sm flex items-center justify-center gap-1 mt-2">
                         <span>Ajukan Pinjam</span> &rarr;
                     </button>
                 </div>
@@ -490,27 +519,39 @@
         </div>
 
         <!-- MODAL 1: TAMBAH ALAT -->
-        <div x-show="showModalCreate" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" x-cloak x-transition>
-            <div @click.away="showModalCreate = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
-                <div class="flex justify-between items-center mb-4 border-b pb-3">
-                    <h3 class="text-base font-bold text-gray-900">Tambah Alat Inventaris Saya</h3>
-                    <button @click="showModalCreate = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
-                </div>
+        <!-- MODAL TAMBAH ALAT -->
+        <div x-show="showModalTambahAlat" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" x-cloak x-transition>
+            <div @click.away="showModalTambahAlat = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
+                <h3 class="text-base font-bold text-gray-900 mb-4 border-b pb-3">➕ Tambah Inventaris Alat Baru</h3>
 
-                <form method="POST" action="{{ route('alat.store') }}">
+                <!-- PENTING: enctype wajib untuk upload gambar -->
+                <form method="POST" action="{{ route('alat.store') }}" enctype="multipart/form-data">
                     @csrf
-                    <div class="mb-4">
+
+                    <div class="mb-3">
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Alat</label>
-                        <input type="text" name="nama_alat" placeholder="Contoh: Sound System Portable" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                        <input type="text" name="nama_alat" required placeholder="Contoh: Sony A6400" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
                     </div>
 
-                    <div class="mb-6">
-                        <label class="block text-xs font-semibold text-gray-700 mb-1">Kategori</label>
-                        <input type="text" name="kategori" placeholder="Contoh: Audio / Musik / Lighting" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                    <div class="mb-3">
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Kategori Alat</label>
+                        <select name="kategori" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                            <option value="" disabled selected>-- Pilih Kategori --</option>
+                            <option value="Kamera">Kamera</option>
+                            <option value="Audio">Audio</option>
+                            <option value="Proyektor">Proyektor</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-5">
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Foto Alat (Opsional)</label>
+                        <input type="file" name="foto" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                        <p class="text-[10px] text-gray-400 mt-1">Format: JPG, PNG, WEBP (Maks 2MB)</p>
                     </div>
 
                     <div class="flex justify-end gap-2">
-                        <button type="button" @click="showModalCreate = false" class="px-4 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50">
+                        <button type="button" @click="showModalTambahAlat = false" class="px-4 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50">
                             Batal
                         </button>
                         <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm">
@@ -520,26 +561,37 @@
                 </form>
             </div>
         </div>
-
         <!-- MODAL 2: EDIT ALAT -->
         <div x-show="showModalEdit" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" x-cloak x-transition>
             <div @click.away="showModalEdit = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
                 <div class="flex justify-between items-center mb-4 border-b pb-3">
-                    <h3 class="text-base font-bold text-gray-900">Edit Data Alat</h3>
+                    <h3 class="text-base font-bold text-gray-900">✏️ Edit Data Alat</h3>
                     <button @click="showModalEdit = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
                 </div>
 
-                <form method="POST" :action="'/alat/' + editData.id">
+                <form method="POST" :action="'/alat/' + editData.id" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
-                    <div class="mb-4">
+
+                    <div class="mb-3">
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Alat</label>
                         <input type="text" name="nama_alat" x-model="editData.nama_alat" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
                     </div>
 
-                    <div class="mb-6">
+                    <div class="mb-3">
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Kategori</label>
-                        <input type="text" name="kategori" x-model="editData.kategori" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                        <select name="kategori" x-model="editData.kategori" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                            <option value="Kamera">Kamera</option>
+                            <option value="Audio">Audio</option>
+                            <option value="Proyektor">Proyektor</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-5">
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Ganti Foto Alat (Opsional)</label>
+                        <input type="file" name="foto" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                        <p class="text-[10px] text-gray-400 mt-1">Biarkan kosong jika tidak ingin mengubah foto.</p>
                     </div>
 
                     <div class="flex justify-end gap-2">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Alat;
 use App\Models\Peminjaman;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class DashboardController extends Controller
 {
@@ -157,41 +158,59 @@ class DashboardController extends Controller
         return redirect()->back()->with('success', 'Status alat berhasil diubah!');
     }
 
-    // Tambah Alat Inventaris Baru
+    // Tambah Alat Inventaris Baru +// Tambah Alat Baru dengan Upload Foto
     public function storeAlat(Request $request)
     {
         $request->validate([
             'nama_alat' => 'required|string|max:255',
-            'kategori' => 'nullable|string|max:255',
+            'kategori'  => 'required|string|max:255',
+            'foto'      => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048', // maks 2MB
         ]);
+
+        $fotoPath = null;
+        if ($request->hasFile('foto')) {
+            $fotoPath = $request->file('foto')->store('alats', 'public');
+        }
 
         Alat::create([
             'user_id'   => auth()->id(),
             'nama_alat' => $request->nama_alat,
-            'kategori'  => $request->kategori ?? 'Umum',
+            'kategori'  => $request->kategori,
+            'foto_path' => $fotoPath,
             'status'    => 'tersedia',
         ]);
 
         return redirect()->back()->with('success', 'Alat baru berhasil ditambahkan!');
     }
 
-    // Update Data Alat Milik Sendiri
+    // Update Data Alat Milik Sendiri +Update Alat dengan Edit Foto & Kategori
     public function updateAlat(Request $request, $id)
     {
         $request->validate([
             'nama_alat' => 'required|string|max:255',
-            'kategori'  => 'nullable|string|max:255',
+            'kategori'  => 'required|string|max:255',
+            'foto'      => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
 
         $alat = Alat::where('id', $id)->where('user_id', auth()->id())->firstOrFail();
-        $alat->update([
+
+        $dataUpdate = [
             'nama_alat' => $request->nama_alat,
-            'kategori'  => $request->kategori ?? 'Umum',
-        ]);
+            'kategori'  => $request->kategori,
+        ];
+
+        if ($request->hasFile('foto')) {
+            // Hapus foto lama jika ada
+            if ($alat->foto_path && Storage::disk('public')->exists($alat->foto_path)) {
+                Storage::disk('public')->delete($alat->foto_path);
+            }
+            $dataUpdate['foto_path'] = $request->file('foto')->store('alats', 'public');
+        }
+
+        $alat->update($dataUpdate);
 
         return redirect()->back()->with('success', 'Data alat berhasil diperbarui!');
     }
-
     // Hapus Alat Inventaris Milik Sendiri
     public function destroyAlat($id)
     {
