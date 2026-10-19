@@ -49,7 +49,7 @@
                     Daftar Akun Mahasiswa
                 </h1>
                 <p class="text-xs sm:text-sm text-gray-500">
-                    Buat akun untuk mengajukan peminjaman alat 
+                    Buat akun untuk mengajukan peminjaman alat
                 </p>
             </div>
 
@@ -73,7 +73,12 @@
                     <p class="mt-1.5 text-xs text-red-600">{{ $errors->first('name') }}</p>
                     @endif
                 </div>
-
+                <!-- Nomor WhatsApp -->
+                <div class="mt-4">
+                    <x-input-label for="no_hp" :value="__('Nomor WhatsApp (Aktif)')" />
+                    <x-text-input id="no_hp" class="block mt-1 w-full" type="text" name="no_hp" :value="old('no_hp')" required placeholder="081234567890" />
+                    <x-input-error :messages="$errors->get('no_hp')" class="mt-2" />
+                </div>
                 <!-- Email Kampus -->
                 <div class="mb-4">
                     <label for="email" class="block text-xs font-semibold text-gray-800 mb-1.5">Email Kampus</label>
