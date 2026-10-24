@@ -13,8 +13,12 @@ Route::get('/', function () {
 
 // Group Route untuk User Terautentikasi
 Route::middleware(['auth'])->group(function () {
-    // Dashboard Utama
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    // Dashboard Utama (Otomatis mendeteksi role admin atau peminjam)
+    Route::get('/dashboard', [DashboardController::class, 'redirectDashboard'])->name('dashboard');
+
+    // Route khusus halaman admin & peminjam terpisah
+    Route::get('/dashboard/admin', [DashboardController::class, 'index'])->name('dashboard.admin');
+    Route::get('/dashboard/peminjam', [DashboardController::class, 'peminjam'])->name('dashboard.peminjam');
 
     // Manajemen Inventaris Alat (AlatController)
     Route::post('/alat', [AlatController::class, 'store'])->name('alat.store');
