@@ -1,21 +1,32 @@
-<header class="w-full bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between sticky top-0 z-40 shadow-sm">
-    <div class="flex items-center gap-3">
-        <a href="{{ url('/') }}" class="text-2xl font-black text-blue-600 tracking-tight flex items-center gap-2">
-            <span class="w-8 h-8 bg-blue-600 rounded-xl flex items-center justify-center text-white text-sm shadow-sm">📦</span>
-            PinjamAlat
-        </a>
-    </div>
+<header class="bg-white border-b border-gray-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between">
+        
+        <!-- LOGO & BRANDING KONSISTEN -->
+        <div class="flex items-center gap-3">
+            <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5">
+                <div class="w-9 h-9 bg-blue-600 text-white rounded-xl flex items-center justify-center font-black text-lg shadow-sm">
+                    P
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-gray-900 text-base leading-tight tracking-tight">PinjamAlat</h1>
+                    <p class="text-[11px] text-gray-500 font-medium">Portal Peminjaman Alat Mahasiswa</p>
+                </div>
+            </a>
+        </div>
 
-    <div class="flex items-center gap-3">
-        <button type="button" @click="showModalProfile = true" class="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full text-xs font-bold transition flex items-center gap-2">
-            👤 {{ auth()->user()->name }} (Mahasiswa)
-        </button>
-
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit" class="px-4 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-xl text-xs font-bold transition">
-                Keluar
-            </button>
-        </form>
+        <!-- PROFILE & LOGOUT -->
+        <div class="flex items-center gap-4">
+            <div class="text-right hidden sm:block border-r border-gray-200 pr-4">
+                <p class="text-xs font-bold text-gray-900">{{ auth()->user()->name }}</p>
+                <p class="text-[11px] text-gray-500">{{ auth()->user()->email }}</p>
+            </div>
+            
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition flex items-center gap-1.5">
+                    <span>Logout</span> 🚪
+                </button>
+            </form>
+        </div>
     </div>
 </header>

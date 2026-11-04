@@ -1,22 +1,18 @@
-<div class="bg-white p-2 rounded-2xl border border-gray-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-2">
-        <button @click="activeTab = 'katalog'"
-            :class="activeTab === 'katalog' ? 'bg-blue-600 text-white font-bold shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
-            class="px-5 py-2.5 rounded-xl text-xs sm:text-sm transition flex items-center gap-2">
-            📦 Katalog Alat Tersedia
-        </button>
-        <button @click="activeTab = 'status'"
-            :class="activeTab === 'status' ? 'bg-blue-600 text-white font-bold shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
-            class="px-5 py-2.5 rounded-xl text-xs sm:text-sm transition flex items-center gap-2">
-            📋 Status Pengajuan Saya
-            <span class="px-2 py-0.5 text-[10px] rounded-full font-bold"
-                :class="activeTab === 'status' ? 'bg-white text-blue-600' : 'bg-blue-100 text-blue-700'">
-                {{ $pinjamanSaya->count() }}
-            </span>
-        </button>
-    </div>
+@props(['pinjamanSaya'])
 
-    <button type="button" @click="showModalProfile = true" class="px-3.5 py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
-        📱 Edit No. WhatsApp
+<div class="flex border-b border-gray-200 mb-6 gap-6">
+    <button @click="activeTab = 'katalog'"
+        :class="activeTab === 'katalog' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
+        class="pb-3 px-1 border-b-2 text-sm transition flex items-center gap-2">
+        📦 Katalog Alat Lintas Organisasi
+    </button>
+
+    <button @click="activeTab = 'pinjaman'"
+        :class="activeTab === 'pinjaman' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
+        class="pb-3 px-1 border-b-2 text-sm transition flex items-center gap-2">
+        📤 Status Pinjaman Saya
+        <span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-bold rounded-full">
+            {{ $pinjamanSaya->count() }}
+        </span>
     </button>
 </div>

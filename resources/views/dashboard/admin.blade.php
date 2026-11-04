@@ -102,7 +102,7 @@
                 </div>
             </div>
 
-            <!-- SECTION 1: PENGAJUAN MASUK (PENDING) -->
+            <!-- SECTION 1: PENGAJUAN MASUK (PENDING BARU) -->
             <section class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
                 <div class="p-5 border-b border-gray-100 flex items-center justify-between">
                     <div class="flex items-center gap-2">
@@ -257,10 +257,10 @@
                 </div>
             </section>
 
-            <!-- SECTION 3: RIWAYAT PEMINJAMAN MASUK -->
+            <!-- SECTION 3: RIWAYAT & BARANG SEDANG DIPINJAM (TERMASUK KONFIRMASI PERPANJANGAN) -->
             <section class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
-                <div class="p-5 border-b border-gray-100">
-                    <h2 class="text-base font-bold text-gray-900">📜 Riwayat Peminjaman Alat Organisasi Saya</h2>
+                <div class="p-5 border-b border-gray-100 flex items-center justify-between">
+                    <h2 class="text-base font-bold text-gray-900">📜 Riwayat & Peminjaman Aktif</h2>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -269,16 +269,23 @@
                             <tr class="bg-gray-50/80 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                                 <th class="py-3.5 px-5">Peminjam</th>
                                 <th class="py-3.5 px-5">Nama Alat</th>
-                                <th class="py-3.5 px-5">Status</th>
-                                <th class="py-3.5 px-5">Catatan / Alasan</th>
+                                <th class="py-3.5 px-5">Status Utama</th>
+                                <th class="py-3.5 px-5">Detail Keperluan & Perpanjangan</th>
                                 <th class="py-3.5 px-5">Periode Pinjam</th>
-                                <th class="py-3.5 px-5 text-center">Pengembalian</th>
+                                <th class="py-3.5 px-5 text-center">Aksi Pengembalian</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 text-sm">
                             @forelse ($riwayats as $riwayat)
                             <tr class="hover:bg-gray-50/50 transition">
-                                <td class="py-4 px-5 font-semibold text-gray-900">{{ $riwayat->user->name }}</td>
+                                <td class="py-4 px-5 font-semibold text-gray-900">
+                                    {{ $riwayat->user->name }}
+                                    @if ($riwayat->user->no_hp)
+                                    <a href="https://wa.me/{{ preg_replace('/^0/', '62', $riwayat->user->no_hp) }}" target="_blank" class="block text-[11px] text-green-600 font-bold hover:underline">
+                                        💬 WA Peminjam
+                                    </a>
+                                    @endif
+                                </td>
                                 <td class="py-4 px-5 text-gray-800">{{ $riwayat->alat->nama_alat ?? '-' }}</td>
                                 <td class="py-4 px-5">
                                     @if ($riwayat->status === 'approved')
@@ -289,6 +296,8 @@
                                     <span class="px-3 py-1 bg-gray-100 text-gray-700 text-xs font-bold rounded-full">Selesai</span>
                                     @endif
                                 </td>
+
+                                <!-- DETAIL KEPERLUAN + KONFIRMASI PERPANJANGAN DI SISI ADMIN -->
                                 <td class="py-4 px-5 text-xs text-gray-600 max-w-xs">
                                     <div class="font-medium text-gray-800">
                                         📌 <span class="font-semibold">Keperluan:</span> {{ $riwayat->alasan_pinjam ?? '-' }}
@@ -298,7 +307,65 @@
                                         ❌ <span class="font-semibold">Alasan Ditolak:</span> "{{ $riwayat->catatan_penolakan }}"
                                     </div>
                                     @endif
+
+                                    <!-- KOTAK NOTIFIKASI & AKSI ADMIN UNTUK PERPANJANGAN WAKTU -->
+                                    @if ($riwayat->status_perpanjangan === 'pending')
+                                    <div class="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-xs font-bold text-amber-800 flex items-center gap-1">
+                                                📩 Permohonan Perpanjangan
+                                            </span>
+                                            <span class="text-[10px] px-2 py-0.5 bg-amber-200 text-amber-900 rounded-full font-bold">
+                                                Menunggu ACC
+                                            </span>
+                                        </div>
+
+                                        <div class="text-xs text-gray-700 space-y-1">
+                                            <p><strong>Tgl Baru:</strong> <span class="text-indigo-600 font-bold">{{ \Carbon\Carbon::parse($riwayat->tgl_pengajuan_kembali)->format('d M Y') }}</span></p>
+                                            <p><strong>Alasan:</strong> {{ $riwayat->alasan_perpanjangan }}</p>
+                                        </div>
+
+                                        @if ($riwayat->surat_perpanjangan)
+                                        <a href="{{ asset('storage/' . $riwayat->surat_perpanjangan) }}"
+                                            target="_blank"
+                                            class="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 underline">
+                                            🖼️ Lihat Foto Surat Pengajuan
+                                        </a>
+                                        @endif
+
+                                        <div class="flex items-center gap-2 pt-2 border-t border-amber-200/60">
+                                            <form action="{{ route('peminjaman.perpanjangan.approve', $riwayat->id) }}" method="POST">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit"
+                                                    onclick="return confirm('Apakah Anda yakin menyetujui perpanjangan waktu ini?')"
+                                                    class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition shadow-sm">
+                                                    ✅ ACC Perpanjangan
+                                                </button>
+                                            </form>
+
+                                            <form action="{{ route('peminjaman.perpanjangan.reject', $riwayat->id) }}" method="POST">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit"
+                                                    onclick="return confirm('Yakin ingin menolak pengajuan perpanjangan ini?')"
+                                                    class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition shadow-sm">
+                                                    ❌ Tolak
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                    @elseif ($riwayat->status_perpanjangan === 'approved')
+                                    <div class="mt-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 w-fit">
+                                        🎉 Perpanjangan Di-ACC (Batas: {{ \Carbon\Carbon::parse($riwayat->tgl_kembali)->format('d M Y') }})
+                                    </div>
+                                    @elseif ($riwayat->status_perpanjangan === 'rejected')
+                                    <div class="mt-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-md border border-rose-200 w-fit">
+                                        ❌ Perpanjangan Ditolak
+                                    </div>
+                                    @endif
                                 </td>
+
                                 <td class="py-4 px-5 text-gray-600 text-xs">
                                     {{ $riwayat->tgl_pinjam ? \Carbon\Carbon::parse($riwayat->tgl_pinjam)->format('d M') : '-' }}
                                     s/d
@@ -366,7 +433,14 @@
                                         </button>
                                     </div>
                                     @elseif ($pinjaman->status === 'approved')
-                                    <span class="px-3 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full">✅ Disetujui</span>
+                                    <div class="flex flex-col gap-1">
+                                        <span class="px-3 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full w-fit">✅ Disetujui</span>
+                                        @if ($pinjaman->status_perpanjangan === 'pending')
+                                        <span class="px-2.5 py-0.5 bg-amber-100 text-amber-700 text-[11px] font-bold rounded-md w-fit">⏳ Perpanjangan Menunggu ACC</span>
+                                        @elseif ($pinjaman->status_perpanjangan === 'approved')
+                                        <span class="px-2.5 py-0.5 bg-emerald-100 text-emerald-700 text-[11px] font-bold rounded-md w-fit">🎉 Perpanjangan Disetujui</span>
+                                        @endif
+                                    </div>
                                     @elseif ($pinjaman->status === 'rejected')
                                     <div>
                                         <span class="px-3 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full">❌ Ditolak</span>
@@ -480,4 +554,5 @@
     </footer>
 
 </body>
+
 </html>

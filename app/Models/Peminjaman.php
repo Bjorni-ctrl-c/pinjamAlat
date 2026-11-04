@@ -20,6 +20,10 @@ class Peminjaman extends Model
         'tgl_kembali',
         'status',
         'catatan_penolakan',
+        'tgl_pengajuan_kembali',
+        'alasan_perpanjangan',
+        'surat_perpanjangan',
+        'status_perpanjangan',
     ];
 
     public function user()
