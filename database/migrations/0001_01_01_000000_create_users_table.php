@@ -14,10 +14,12 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->string('nama_ukm')->nullable();
             $table->string('email')->unique();
+            $table->enum('role', ['mahasiswa', 'admin_ukm', 'super_admin'])->default('mahasiswa');
+            $table->string('no_hp')->nullable();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
-            $table->enum('role', ['admin', 'peminjam'])->default('peminjam'); // <-- Kolom pembeda role
             $table->rememberToken();
             $table->timestamps();
         });

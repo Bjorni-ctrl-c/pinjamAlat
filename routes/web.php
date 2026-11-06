@@ -12,12 +12,13 @@ Route::get('/', function () {
 
 // Group Route untuk User Terautentikasi
 Route::middleware(['auth'])->group(function () {
-    // Dashboard Utama (Otomatis mendeteksi role admin atau peminjam)
     Route::get('/dashboard', [DashboardController::class, 'redirectDashboard'])->name('dashboard');
 
-    // Route khusus halaman admin & peminjam terpisah
+    // Route Masing-Masing Role
+    Route::get('/dashboard/superadmin', [DashboardController::class, 'superadmin'])->name('dashboard.superadmin');
     Route::get('/dashboard/admin', [DashboardController::class, 'index'])->name('dashboard.admin');
     Route::get('/dashboard/peminjam', [DashboardController::class, 'peminjam'])->name('dashboard.peminjam');
+
 
     // Manajemen Inventaris Alat (AlatController)
     Route::post('/alat', [AlatController::class, 'store'])->name('alat.store');
@@ -41,6 +42,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // Fitur Super Admin Ubah Role User
+    Route::patch('/superadmin/user/{id}/role', [DashboardController::class, 'updateRole'])->name('superadmin.user.updateRole');
 });
 
 require __DIR__ . '/auth.php';
