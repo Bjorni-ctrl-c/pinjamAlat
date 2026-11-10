@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-// 1. SEMUA USE STATEMENT HARUS DI SINI (SEBELUM CLASS)
+// 1. SEMUA USE STATEMENT SEBELUM CLASS
 use App\Models\Alat;
 use App\Models\Peminjaman;
 use App\Models\User;
@@ -82,6 +82,11 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
+        // KETAT: Jika bukan Admin UKM (misal Super Admin / Mahasiswa), lempar ke dashboard masing-masing
+        if (!$user->isAdminUkm()) {
+            return redirect()->route($user->isSuperAdmin() ? 'dashboard.superadmin' : 'dashboard.peminjam');
+        }
+
         $alats = Alat::where('user_id', $user->id)->latest()->get();
 
         $pengajuanMasuk = Peminjaman::with(['user', 'alat'])
@@ -116,6 +121,11 @@ class DashboardController extends Controller
     public function peminjam()
     {
         $user = auth()->user();
+
+        // KETAT: Jika bukan Mahasiswa, lempar ke dashboard masing-masing
+        if (!$user->isMahasiswa()) {
+            return redirect()->route($user->isSuperAdmin() ? 'dashboard.superadmin' : 'dashboard.admin');
+        }
 
         $katalogAlats = Alat::with(['user', 'peminjamans'])->latest()->get();
         $pinjamanSaya = Peminjaman::with(['alat.user'])
