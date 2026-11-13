@@ -11,7 +11,6 @@ class Peminjaman extends Model
 
     protected $table = 'peminjaman';
 
-    // Tambahkan 'tgl_pinjam' ke dalam array $fillable
     protected $fillable = [
         'user_id',
         'alat_id',
@@ -25,6 +24,34 @@ class Peminjaman extends Model
         'surat_perpanjangan',
         'status_perpanjangan',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(function (Peminjaman $peminjaman) {
+            $peminjaman->syncStatusAlat();
+        });
+
+        static::deleted(function (Peminjaman $peminjaman) {
+            $peminjaman->syncStatusAlat();
+        });
+    }
+
+    public function syncStatusAlat(): void
+    {
+        if (!$this->alat_id) {
+            return;
+        }
+
+        // Cek apakah masih ada transaksi berstatus 'approved' untuk alat ini
+        $sedangDipakai = self::where('alat_id', $this->alat_id)
+            ->where('status', 'approved')
+            ->exists();
+
+        // Otomatis sinkronkan kolom status di tabel alats
+        Alat::where('id', $this->alat_id)->update([
+            'status' => $sedangDipakai ? 'dipakai' : 'tersedia',
+        ]);
+    }
 
     public function user()
     {

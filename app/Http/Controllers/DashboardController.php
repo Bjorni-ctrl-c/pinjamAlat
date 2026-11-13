@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-// 1. SEMUA USE STATEMENT SEBELUM CLASS
+use App\Models\ActivityLog;
 use App\Models\Alat;
 use App\Models\Peminjaman;
 use App\Models\User;
@@ -11,6 +11,24 @@ use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
+    // SINKRONISASI OTOMATIS STATUS ALAT BERDASARKAN PEMINJAMAN AKTIF ('approved')
+    private function syncStatusAlat(): void
+    {
+        $alatDipakaiIds = Peminjaman::where('status', 'approved')
+            ->pluck('alat_id')
+            ->unique();
+
+        // Pastikan alat yang sedang dipinjam berstatus 'dipakai'
+        Alat::whereIn('id', $alatDipakaiIds)
+            ->where('status', '!=', 'dipakai')
+            ->update(['status' => 'dipakai']);
+
+        // Pastikan alat yang tidak punya pinjaman 'approved' kembali berstatus 'tersedia'
+        Alat::whereNotIn('id', $alatDipakaiIds)
+            ->where('status', '!=', 'tersedia')
+            ->update(['status' => 'tersedia']);
+    }
+
     // MENGARAHKAN USER BERDASARKAN ROLE UTAMA
     public function redirectDashboard()
     {
@@ -34,6 +52,8 @@ class DashboardController extends Controller
             abort(403, 'Akses khusus Super Admin Kampus.');
         }
 
+        $this->syncStatusAlat();
+
         $totalUkm = User::where('role', 'admin_ukm')->count();
         $totalMahasiswa = User::where('role', 'mahasiswa')->count();
         $totalAlat = Alat::count();
@@ -41,13 +61,17 @@ class DashboardController extends Controller
         $daftarUkm = User::where('role', 'admin_ukm')->get();
         $semuaUser = User::where('role', '!=', 'super_admin')->latest()->get();
 
+        // Ambil 50 data log aktivitas terbaru
+        $logs = ActivityLog::with('user')->latest()->take(50)->get();
+
         return view('dashboard.superadmin', compact(
             'totalUkm',
             'totalMahasiswa',
             'totalAlat',
             'peminjamanAktif',
             'daftarUkm',
-            'semuaUser'
+            'semuaUser',
+            'logs'
         ));
     }
 
@@ -73,7 +97,7 @@ class DashboardController extends Controller
         }
 
         $user->save();
-
+        ActivityLog::record("Super Admin mengubah role {$user->name} menjadi {$request->role}" . ($request->nama_ukm ? " ({$request->nama_ukm})" : ""));
         return back()->with('success', 'Role user ' . $user->name . ' berhasil diperbarui!');
     }
 
@@ -82,21 +106,27 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
-        // KETAT: Jika bukan Admin UKM (misal Super Admin / Mahasiswa), lempar ke dashboard masing-masing
         if (!$user->isAdminUkm()) {
             return redirect()->route($user->isSuperAdmin() ? 'dashboard.superadmin' : 'dashboard.peminjam');
         }
 
-        $alats = Alat::where('user_id', $user->id)->latest()->get();
+        $this->syncStatusAlat();
 
+        $alats = Alat::with('peminjamanAktif.user')
+            ->where('user_id', $user->id)
+            ->latest()
+            ->get();
+
+        // Filter khusus status 'pending' agar item yang sudah di-ACC/Tolak hilang dari daftar tunggu
         $pengajuanMasuk = Peminjaman::with(['user', 'alat'])
             ->whereHas('alat', function ($query) use ($user) {
                 $query->where('user_id', $user->id);
             })
+            ->where('status', 'pending')
             ->latest()
             ->get();
 
-        $katalogAlats = Alat::with(['user', 'peminjamans'])
+        $katalogAlats = Alat::with(['user', 'peminjamanAktif.user'])
             ->where('user_id', '!=', $user->id)
             ->latest()
             ->get();
@@ -122,12 +152,13 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
-        // KETAT: Jika bukan Mahasiswa, lempar ke dashboard masing-masing
         if (!$user->isMahasiswa()) {
             return redirect()->route($user->isSuperAdmin() ? 'dashboard.superadmin' : 'dashboard.admin');
         }
 
-        $katalogAlats = Alat::with(['user', 'peminjamans'])->latest()->get();
+        $this->syncStatusAlat();
+
+        $katalogAlats = Alat::with(['user', 'peminjamanAktif.user'])->latest()->get();
         $pinjamanSaya = Peminjaman::with(['alat.user'])
             ->where('user_id', $user->id)
             ->latest()

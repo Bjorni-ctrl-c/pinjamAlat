@@ -89,21 +89,26 @@
         </div>
 
         <!-- TAB NAVIGATION -->
-        <div class="flex border-b border-gray-200 mb-6 gap-8 text-sm font-medium">
+        <div class="flex border-b border-gray-200 mb-6 gap-8 text-sm font-medium overflow-x-auto">
             <button @click="activeTab = 'users'"
                 :class="activeTab === 'users' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                class="pb-3 border-b-2 transition">
+                class="pb-3 border-b-2 transition whitespace-nowrap">
                 Kelola Pengguna & Role
             </button>
             <button @click="activeTab = 'monitoring'"
                 :class="activeTab === 'monitoring' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                class="pb-3 border-b-2 transition">
+                class="pb-3 border-b-2 transition whitespace-nowrap">
                 Monitoring Peminjaman
             </button>
             <button @click="activeTab = 'ukm'"
                 :class="activeTab === 'ukm' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                class="pb-3 border-b-2 transition">
+                class="pb-3 border-b-2 transition whitespace-nowrap">
                 Daftar UKM
+            </button>
+            <button @click="activeTab = 'logs'"
+                :class="activeTab === 'logs' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                class="pb-3 border-b-2 transition whitespace-nowrap">
+                Audit Log System
             </button>
         </div>
 
@@ -237,6 +242,53 @@
                             @empty
                             <tr>
                                 <td colspan="3" class="py-10 text-center text-sm text-gray-400">Belum ada Admin UKM terdaftar.</td>
+                            </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- TAB 4: AUDIT LOG SYSTEM -->
+        <div x-show="activeTab === 'logs'" class="space-y-6" x-cloak>
+            <section class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-gray-100 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-bold text-gray-900">Audit Log & Riwayat Aktivitas Sistem</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">Catatan audit riwayat transaksi, perubahan akun, dan IP address pengguna.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                <th class="py-3.5 px-5">Waktu Kejadian</th>
+                                <th class="py-3.5 px-5">Pengguna / Pelaku</th>
+                                <th class="py-3.5 px-5">Aktivitas</th>
+                                <th class="py-3.5 px-5">IP Address</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm">
+                            @forelse ($logs ?? [] as $log)
+                            <tr class="hover:bg-gray-50/50 transition">
+                                <td class="py-4 px-5 text-xs text-gray-500 whitespace-nowrap">
+                                    {{ $log->created_at ? $log->created_at->format('d M Y, H:i') : '-' }}
+                                </td>
+                                <td class="py-4 px-5 whitespace-nowrap">
+                                    <div class="font-bold text-gray-900 text-xs">{{ $log->user->name ?? 'Sistem / Guest' }}</div>
+                                    <div class="text-[11px] text-gray-500">{{ $log->user->email ?? '-' }}</div>
+                                </td>
+                                <td class="py-4 px-5 text-xs font-semibold text-gray-800">
+                                    {{ $log->aktivitas }}
+                                </td>
+                                <td class="py-4 px-5 text-xs text-gray-500 font-mono whitespace-nowrap">
+                                    {{ $log->ip_address ?? '127.0.0.1' }}
+                                </td>
+                            </tr>
+                            @empty
+                            <tr>
+                                <td colspan="4" class="py-10 text-center text-sm text-gray-400">Belum ada riwayat aktivitas tercatat dalam sistem.</td>
                             </tr>
                             @endforelse
                         </tbody>

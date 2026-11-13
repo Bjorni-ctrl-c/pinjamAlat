@@ -23,15 +23,17 @@
 <body x-data="{
     activeTab: 'katalog',
     searchQuery: '',
+    showModalDetail: false,
     showModalPinjam: false,
     showModalCancel: false,
     showModalPerpanjangan: false,
+    selectedAlat: null,
     pinjamData: { id: '', nama_alat: '', nama_organisasi: '' },
     cancelData: { id: '', nama_alat: '' },
     perpanjanganData: { id: '', nama_alat: '', tgl_kembali: '' }
 }" class="bg-[#F8FAFC] text-gray-900 font-sans antialiased min-h-screen flex flex-col justify-between">
 
-    <!-- NAVBAR HEADER (SAMAA PERSIS DENGAN LANDING PAGE) -->
+    <!-- NAVBAR HEADER -->
     <header class="w-full bg-white border-b border-gray-200 sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
             <!-- Logo Brand -->
@@ -69,7 +71,7 @@
 
         <!-- Flash Message Success & Error -->
         @if (session('success'))
-        <div class="mb-6 p-4 bg-green-50 border border-green-200 text-green-800 text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-between shadow-sm">
+        <div class="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-between shadow-sm">
             <span>{{ session('success') }}</span>
         </div>
         @endif
@@ -80,7 +82,7 @@
         </div>
         @endif
 
-        <!-- TAB NAVIGATION (CLEAN DESAIN KONSISTEN) -->
+        <!-- TAB NAVIGATION -->
         <div class="flex border-b border-gray-200 mb-8 gap-8 text-sm font-medium">
             <button @click="activeTab = 'katalog'"
                 :class="activeTab === 'katalog' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'"
@@ -103,8 +105,8 @@
             <!-- Filter & Searching Container -->
             <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h2 class="text-lg font-bold text-gray-900">Katalog Alat Tersedia</h2>
-                    <p class="text-xs text-gray-500 mt-0.5">Pilih inventaris sarana prasarana UKM yang tersedia untuk dipinjam.</p>
+                    <h2 class="text-lg font-bold text-gray-900">Katalog Inventaris UKM</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">Cek ketersediaan dan ajukan peminjaman sarana prasarana UKM kampus.</p>
                 </div>
                 <div class="w-full sm:w-80">
                     <input type="text" x-model="searchQuery" placeholder="Cari nama barang atau kategori..."
@@ -115,10 +117,10 @@
             <!-- Grid Items Katalog -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 @forelse ($katalogAlats as $katalog)
-                <div x-show="searchQuery === '' || '{{ strtolower($katalog->nama_alat) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower($katalog->kategori) }}'.includes(searchQuery.toLowerCase())"
+                <div x-show="searchQuery === '' || '{{ strtolower(addslashes($katalog->nama_alat)) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalog->kategori ?? '')) }}'.includes(searchQuery.toLowerCase())"
                     class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
                     <div>
-                        <!-- Placeholder Foto Produk -->
+                        <!-- Foto Produk -->
                         <div class="w-full h-40 bg-gray-50 rounded-xl mb-4 overflow-hidden border border-gray-100 flex items-center justify-center relative">
                             @if($katalog->foto_path)
                             <img src="{{ asset('storage/' . $katalog->foto_path) }}" alt="{{ $katalog->nama_alat }}" class="w-full h-full object-cover">
@@ -133,25 +135,57 @@
                             <span class="px-2.5 py-0.5 bg-blue-50 text-blue-600 border border-blue-100 text-[11px] font-semibold rounded-full">
                                 {{ $katalog->kategori ?? 'Umum' }}
                             </span>
+
+                            @if ($katalog->status === 'tersedia')
                             <span class="text-[11px] text-emerald-600 font-semibold">
                                 Tersedia
                             </span>
+                            @else
+                            <span class="text-[11px] text-amber-600 font-semibold">
+                                Sedang Dipinjam
+                            </span>
+                            @endif
                         </div>
 
                         <h3 class="font-bold text-gray-900 text-base mb-1 leading-snug">{{ $katalog->nama_alat }}</h3>
-                        <p class="text-xs text-gray-500 font-medium mb-4">
-                            UKM Pemilik: <span class="text-gray-800 font-semibold">{{ $katalog->user->nama_ukm ?? $katalog->user->name }}</span>
+                        <p class="text-xs text-gray-500 font-medium mb-3">
+                            Pemilik: <span class="text-gray-800 font-semibold">{{ $katalog->user->nama_ukm ?? $katalog->user->name }}</span>
                         </p>
+
+                        <!-- TRACKING PEMINJAM SAAT BARANG DIPAKAI -->
+                        @if ($katalog->status !== 'tersedia' && $katalog->peminjamanAktif)
+                        <div class="mb-4 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-0.5">
+                            <p>Dipinjam oleh: <span class="font-bold">{{ $katalog->peminjamanAktif->user->name ?? 'Mahasiswa' }}</span></p>
+                            <p class="text-amber-700">Estimasi kembali: <span class="font-semibold">{{ \Carbon\Carbon::parse($katalog->peminjamanAktif->tgl_kembali)->format('d M Y') }}</span></p>
+                        </div>
+                        @endif
                     </div>
 
-                    <button @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ $katalog->nama_alat }}', nama_organisasi: '{{ $katalog->user->nama_ukm ?? $katalog->user->name }}' }; showModalPinjam = true"
-                        class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition shadow-sm">
-                        Ajukan Pinjam &rarr;
-                    </button>
+                    <!-- Tombol Aksi Katalog: Detail & Pinjam -->
+                    <div class="flex items-center gap-2 pt-3 border-t border-gray-100">
+                        <button type="button"
+                            @click="selectedAlat = {{ Js::from($katalog) }}; showModalDetail = true"
+                            class="w-1/2 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-xl transition text-center">
+                            Detail
+                        </button>
+
+                        @if ($katalog->status === 'tersedia')
+                        <button type="button"
+                            @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ addslashes($katalog->nama_alat) }}', nama_organisasi: '{{ addslashes($katalog->user->nama_ukm ?? $katalog->user->name) }}' }; showModalPinjam = true"
+                            class="w-1/2 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition text-center shadow-sm">
+                            Pinjam
+                        </button>
+                        @else
+                        <button type="button" disabled
+                            class="w-1/2 py-2 bg-gray-200 text-gray-400 text-xs font-semibold rounded-xl cursor-not-allowed text-center">
+                            Tidak Tersedia
+                        </button>
+                        @endif
+                    </div>
                 </div>
                 @empty
                 <div class="col-span-full bg-white p-12 rounded-2xl border border-gray-200 text-center text-sm text-gray-400">
-                    Belum ada alat dari UKM/Organisasi yang tersedia untuk dipinjam saat ini.
+                    Belum ada alat dari UKM/Organisasi yang terdaftar saat ini.
                 </div>
                 @endforelse
             </div>
@@ -186,7 +220,7 @@
                                 <td class="py-4 px-5 text-gray-600 max-w-xs truncate">
                                     {{ $pinjam->alasan_pinjam ?? '-' }}
                                 </td>
-                                <td class="py-4 px-5 text-gray-800 font-medium text-xs">
+                                <td class="py-4 px-5 text-gray-800 font-medium text-xs whitespace-nowrap">
                                     {{ $pinjam->tgl_pinjam ? \Carbon\Carbon::parse($pinjam->tgl_pinjam)->format('d M Y') : '-' }}
                                     <span class="text-gray-400 mx-1">s/d</span>
                                     {{ $pinjam->tgl_kembali ? \Carbon\Carbon::parse($pinjam->tgl_kembali)->format('d M Y') : '-' }}
@@ -197,7 +231,7 @@
                                         <span class="px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold rounded-full">
                                             Menunggu ACC Admin
                                         </span>
-                                        <button type="button" @click="cancelData = { id: '{{ $pinjam->id }}', nama_alat: '{{ $pinjam->alat->nama_alat ?? '' }}' }; showModalCancel = true"
+                                        <button type="button" @click="cancelData = { id: '{{ $pinjam->id }}', nama_alat: '{{ addslashes($pinjam->alat->nama_alat ?? '') }}' }; showModalCancel = true"
                                             class="text-xs font-semibold text-red-600 hover:text-red-800 underline">
                                             Batalkan
                                         </button>
@@ -237,7 +271,7 @@
                                         </span>
                                         @else
                                         <button type="button"
-                                            @click="perpanjanganData = { id: '{{ $pinjam->id }}', nama_alat: '{{ $pinjam->alat->nama_alat ?? 'Alat' }}', tgl_kembali: '{{ $pinjam->tgl_kembali }}' }; showModalPerpanjangan = true"
+                                            @click="perpanjanganData = { id: '{{ $pinjam->id }}', nama_alat: '{{ addslashes($pinjam->alat->nama_alat ?? 'Alat') }}', tgl_kembali: '{{ $pinjam->tgl_kembali }}' }; showModalPerpanjangan = true"
                                             class="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition shadow-sm w-fit">
                                             Ajukan Perpanjangan
                                         </button>
@@ -279,9 +313,99 @@
             </section>
         </div>
 
+        <!-- ==================== MODAL DETAIL INVENTARIS ALAT ==================== -->
+        <div x-show="showModalDetail" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" x-cloak x-transition>
+            <div @click.away="showModalDetail = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
+                <div class="flex justify-between items-center pb-3 border-b border-gray-100 mb-4">
+                    <h3 class="text-base font-bold text-gray-900">Detail Inventaris Alat</h3>
+                    <button type="button" @click="showModalDetail = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg leading-none">&times;</button>
+                </div>
+
+                <template x-if="selectedAlat">
+                    <div>
+                        <!-- Foto Produk -->
+                        <div class="w-full h-48 bg-gray-50 rounded-xl mb-4 overflow-hidden border border-gray-200 flex items-center justify-center">
+                            <template x-if="selectedAlat.foto_path">
+                                <img :src="'/storage/' + selectedAlat.foto_path" :alt="selectedAlat.nama_alat" class="w-full h-full object-cover">
+                            </template>
+                            <template x-if="!selectedAlat.foto_path">
+                                <span class="text-xs font-medium text-gray-400">Foto Tidak Tersedia</span>
+                            </template>
+                        </div>
+
+                        <!-- Judul & UKM Pengelola -->
+                        <div class="mb-4">
+                            <span class="px-2.5 py-0.5 bg-blue-50 text-blue-600 border border-blue-100 text-[11px] font-semibold rounded-full" x-text="selectedAlat.kategori || 'Umum'"></span>
+                            <h2 class="text-lg font-extrabold text-gray-900 mt-2" x-text="selectedAlat.nama_alat"></h2>
+                            <p class="text-xs text-gray-500 font-medium mt-0.5">
+                                UKM Pengelola: <span class="text-blue-600 font-semibold" x-text="selectedAlat.user ? (selectedAlat.user.nama_ukm || selectedAlat.user.name) : 'Kampus'"></span>
+                            </p>
+                        </div>
+
+                        <!-- Spesifikasi & Status -->
+                        <div class="bg-gray-50 rounded-xl p-3.5 space-y-2 text-xs mb-4 border border-gray-100">
+                            <div class="flex justify-between">
+                                <span class="text-gray-500">Kode Inventaris</span>
+                                <span class="font-mono font-bold text-gray-800" x-text="'ALT-' + String(selectedAlat.id).padStart(3, '0')"></span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-500">Kondisi Alat</span>
+                                <span class="font-semibold text-emerald-600">Baik / Layak Pakai</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-500">Status Ketersediaan</span>
+                                <template x-if="selectedAlat.status === 'tersedia'">
+                                    <span class="font-bold text-emerald-600">Tersedia</span>
+                                </template>
+                                <template x-if="selectedAlat.status !== 'tersedia'">
+                                    <span class="font-bold text-amber-600">Sedang Dipinjam</span>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- TRACKING PEMINJAM AKTIF -->
+                        <template x-if="selectedAlat.status !== 'tersedia' && selectedAlat.peminjaman_aktif">
+                            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 mb-4 text-xs space-y-1">
+                                <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-700">Informasi Peminjam Saat Ini</span>
+                                <div class="flex justify-between text-amber-950">
+                                    <span>Dipinjam oleh:</span>
+                                    <strong x-text="selectedAlat.peminjaman_aktif.user ? selectedAlat.peminjaman_aktif.user.name : 'Mahasiswa'"></strong>
+                                </div>
+                                <div class="flex justify-between text-amber-950">
+                                    <span>Estimasi Kembali:</span>
+                                    <strong x-text="new Date(selectedAlat.peminjaman_aktif.tgl_kembali).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })"></strong>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- Tombol Aksi Modal -->
+                        <div class="flex gap-2 pt-2 border-t border-gray-100">
+                            <button type="button" @click="showModalDetail = false" class="w-1/2 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 transition">
+                                Tutup
+                            </button>
+
+                            <template x-if="selectedAlat.status === 'tersedia'">
+                                <button type="button"
+                                    @click="showModalDetail = false; pinjamData = { id: selectedAlat.id, nama_alat: selectedAlat.nama_alat, nama_organisasi: selectedAlat.user ? (selectedAlat.user.nama_ukm || selectedAlat.user.name) : 'Kampus' }; showModalPinjam = true"
+                                    class="w-1/2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition shadow-sm">
+                                    Ajukan Pinjam
+                                </button>
+                            </template>
+
+                            <template x-if="selectedAlat.status !== 'tersedia'">
+                                <button type="button" disabled class="w-1/2 py-2.5 bg-gray-200 text-gray-400 rounded-xl text-xs font-semibold cursor-not-allowed">
+                                    Tidak Tersedia
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
         <!-- ==================== MODAL FORM PEMINJAMAN BARU ==================== -->
         <div x-show="showModalPinjam" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+            <div @click.away="showModalPinjam = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
                 <h3 class="text-lg font-bold text-gray-900 mb-1">Form Pengajuan Peminjaman</h3>
                 <p class="text-xs text-gray-500 mb-4">
                     Alat: <span class="font-bold text-gray-800" x-text="pinjamData.nama_alat"></span> (<span x-text="pinjamData.nama_organisasi"></span>)
@@ -322,7 +446,7 @@
 
         <!-- ==================== MODAL BATALKAN PEMINJAMAN ==================== -->
         <div x-show="showModalCancel" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl text-center">
+            <div @click.away="showModalCancel = false" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl text-center">
                 <h3 class="text-base font-bold text-gray-900 mb-1">Batalkan Pengajuan?</h3>
                 <p class="text-xs text-gray-500 mb-5">Apakah Anda yakin ingin membatalkan pengajuan peminjaman <strong x-text="cancelData.nama_alat"></strong>?</p>
 
@@ -341,7 +465,7 @@
 
         <!-- ==================== MODAL PERPANJANGAN WAKTU ==================== -->
         <div x-show="showModalPerpanjangan" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+            <div @click.away="showModalPerpanjangan = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
                 <h3 class="text-lg font-bold text-gray-900 mb-1">Ajukan Perpanjangan Pinjaman</h3>
                 <p class="text-xs text-gray-500 mb-4">
                     Alat: <span class="font-bold text-gray-800" x-text="perpanjanganData.nama_alat"></span>
@@ -379,7 +503,7 @@
 
     </main>
 
-    <!-- FOOTER (KONSISTEN LANDING PAGE) -->
+    <!-- FOOTER -->
     <footer class="w-full bg-white border-t border-gray-200 py-4 mt-auto text-center text-xs text-gray-500">
         © {{ date('Y') }} PinjamAlat. Hak cipta dilindungi.
     </footer>

@@ -9,7 +9,14 @@ class Alat extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'nama_alat', 'kategori', 'status', 'foto_path'];
+    protected $fillable = [
+    'user_id',
+    'nama_alat',
+    'kategori',
+    'deskripsi',
+    'foto_path',
+    'status',
+];
 
     public function user()
     {
@@ -19,5 +26,9 @@ class Alat extends Model
     public function peminjamans()
     {
         return $this->hasMany(Peminjaman::class);
+    }
+    public function peminjamanAktif()
+    {
+        return $this->hasOne(Peminjaman::class)->where('status', 'approved')->latestOfMany();
     }
 }
