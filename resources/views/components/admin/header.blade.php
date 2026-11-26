@@ -16,11 +16,8 @@
             ✏️ Edit Profil
         </button>
 
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit" class="px-4 py-1.5 border border-gray-300 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50 transition shadow-sm">
-                Keluar
-            </button>
-        </form>
+        <button type="button" @click="showModalLogout = true" class="px-4 py-1.5 border border-gray-300 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition shadow-sm">
+            Keluar
+        </button>
     </div>
 </header>

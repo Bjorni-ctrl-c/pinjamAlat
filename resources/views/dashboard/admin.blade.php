@@ -26,6 +26,7 @@
     showModalCreate: false, 
     showModalEdit: false, 
     showModalPinjam: false,
+    showModalLogout: false,
     showModalReject: false,
     showModalCancel: false,
     showModalProfile: false,
@@ -412,145 +413,146 @@
             </section>
         </div>
 
-        <!-- <!-- CONTAINER SEARCH & CATALOG GRID -->
-        <div class="space-y-6">
-            <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h2 class="text-lg font-bold text-gray-900">Katalog Alat Lintas Organisasi</h2>
-                    <p class="text-xs text-gray-500 mt-0.5">Cari alat milik UKM lain yang tersedia untuk dipinjam.</p>
-                </div>
-                <div class="w-full sm:w-80">
-                    <input type="text" x-model="searchQuery" placeholder="Cari nama barang atau kategori..." class="w-full px-4 py-2 border border-gray-300 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                @forelse ($katalogAlats as $katalog)
-                <div x-show="searchQuery === '' || '{{ strtolower(addslashes($katalog->nama_alat)) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalog->kategori ?? '')) }}'.includes(searchQuery.toLowerCase())"
-                    class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+        <!-- ==================== TAB 3: KATALOG LINTAS UKM & PINJAMAN SAYA ==================== -->
+        <div x-show="activeTab === 'katalog'" class="space-y-8" x-cloak>
+            <!-- CONTAINER SEARCH & CATALOG GRID -->
+            <div class="space-y-6">
+                <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <div class="w-full h-36 bg-gray-50 rounded-xl mb-3 overflow-hidden border border-gray-100 flex items-center justify-center relative">
-                            @if($katalog->foto_path)
-                            <img src="{{ asset('storage/' . $katalog->foto_path) }}" alt="{{ $katalog->nama_alat }}" class="w-full h-full object-cover">
-                            @else
-                            <div class="text-center p-2 text-gray-400">
-                                <span class="text-xs font-medium">Foto Tidak Tersedia</span>
+                        <h2 class="text-lg font-bold text-gray-900">Katalog Alat Lintas Organisasi</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">Cari alat milik UKM lain yang tersedia untuk dipinjam.</p>
+                    </div>
+                    <div class="w-full sm:w-80">
+                        <input type="text" x-model="searchQuery" placeholder="Cari nama barang atau kategori..." class="w-full px-4 py-2 border border-gray-300 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                    @forelse ($katalogAlats as $katalog)
+                    <div x-show="searchQuery === '' || '{{ strtolower(addslashes($katalog->nama_alat)) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalog->kategori ?? '')) }}'.includes(searchQuery.toLowerCase())"
+                        class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+                        <div>
+                            <div class="w-full h-36 bg-gray-50 rounded-xl mb-3 overflow-hidden border border-gray-100 flex items-center justify-center relative">
+                                @if($katalog->foto_path)
+                                <img src="{{ asset('storage/' . $katalog->foto_path) }}" alt="{{ $katalog->nama_alat }}" class="w-full h-full object-cover">
+                                @else
+                                <div class="text-center p-2 text-gray-400">
+                                    <span class="text-xs font-medium">Foto Tidak Tersedia</span>
+                                </div>
+                                @endif
+                            </div>
+
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="px-2.5 py-0.5 bg-blue-50 text-blue-600 text-[11px] font-semibold rounded-full border border-blue-100">
+                                    {{ $katalog->kategori ?? 'Umum' }}
+                                </span>
+
+                                @if (strtolower($katalog->status) === 'tersedia')
+                                <span class="text-[11px] text-emerald-600 font-semibold">Tersedia</span>
+                                @else
+                                <span class="text-[11px] text-amber-600 font-semibold">Sedang Dipinjam</span>
+                                @endif
+                            </div>
+
+                            <h3 class="font-bold text-gray-900 text-base mb-1 leading-snug">{{ $katalog->nama_alat }}</h3>
+                            <p class="text-xs text-blue-600 font-semibold mb-2">
+                                UKM Pemilik: {{ $katalog->user->nama_ukm ?? $katalog->user->name }}
+                            </p>
+
+                            @if ($katalog->user->no_hp)
+                            <a href="https://wa.me/{{ preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $katalog->user->no_hp)) }}?text=Halo%20Admin%20{{ urlencode($katalog->user->nama_ukm ?? $katalog->user->name) }},%20saya%20tertarik%20meminjam%20{{ urlencode($katalog->nama_alat) }}..."
+                                target="_blank"
+                                class="inline-block text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 underline mb-3">
+                                Hubungi Admin WA
+                            </a>
+                            @endif
+
+                            <!-- TRACKING PEMINJAM SAAT BARANG DIPAKAI -->
+                            @if (strtolower($katalog->status) !== 'tersedia' && $katalog->peminjamanAktif)
+                            <div class="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-0.5">
+                                <p>Dipinjam oleh: <span class="font-bold">{{ $katalog->peminjamanAktif->user->name ?? 'Mahasiswa' }}</span></p>
+                                <p class="text-amber-700">Estimasi kembali: <span class="font-semibold">{{ \Carbon\Carbon::parse($katalog->peminjamanAktif->tgl_kembali)->format('d M Y') }}</span></p>
                             </div>
                             @endif
                         </div>
 
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="px-2.5 py-0.5 bg-blue-50 text-blue-600 text-[11px] font-semibold rounded-full border border-blue-100">
-                                {{ $katalog->kategori ?? 'Umum' }}
-                            </span>
-
-                            @if (strtolower($katalog->status) === 'tersedia')
-                            <span class="text-[11px] text-emerald-600 font-semibold">Tersedia</span>
-                            @else
-                            <span class="text-[11px] text-amber-600 font-semibold">Sedang Dipinjam</span>
-                            @endif
-                        </div>
-
-                        <h3 class="font-bold text-gray-900 text-base mb-1 leading-snug">{{ $katalog->nama_alat }}</h3>
-                        <p class="text-xs text-blue-600 font-semibold mb-2">
-                            UKM Pemilik: {{ $katalog->user->nama_ukm ?? $katalog->user->name }}
-                        </p>
-
-                        @if ($katalog->user->no_hp)
-                        <a href="https://wa.me/{{ preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $katalog->user->no_hp)) }}?text=Halo%20Admin%20{{ urlencode($katalog->user->nama_ukm ?? $katalog->user->name) }},%20saya%20tertarik%20meminjam%20{{ urlencode($katalog->nama_alat) }}..."
-                            target="_blank"
-                            class="inline-block text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 underline mb-3">
-                            Hubungi Admin WA
-                        </a>
-                        @endif
-
-                        <!-- TRACKING PEMINJAM SAAT BARANG DIPAKAI -->
-                        @if (strtolower($katalog->status) !== 'tersedia' && $katalog->peminjamanAktif)
-                        <div class="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-0.5">
-                            <p>Dipinjam oleh: <span class="font-bold">{{ $katalog->peminjamanAktif->user->name ?? 'Mahasiswa' }}</span></p>
-                            <p class="text-amber-700">Estimasi kembali: <span class="font-semibold">{{ \Carbon\Carbon::parse($katalog->peminjamanAktif->tgl_kembali)->format('d M Y') }}</span></p>
-                        </div>
+                        @if (strtolower($katalog->status) === 'tersedia')
+                        <button type="button"
+                            @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ addslashes($katalog->nama_alat) }}', nama_organisasi: '{{ addslashes($katalog->user->nama_ukm ?? $katalog->user->name) }}' }; showModalPinjam = true"
+                            class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition shadow-sm text-center">
+                            Ajukan Pinjam &rarr;
+                        </button>
+                        @else
+                        <button type="button" disabled
+                            class="w-full py-2 bg-gray-200 text-gray-400 text-xs font-semibold rounded-xl cursor-not-allowed text-center">
+                            Tidak Tersedia
+                        </button>
                         @endif
                     </div>
-
-                    @if (strtolower($katalog->status) === 'tersedia')
-                    <button type="button"
-                        @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ addslashes($katalog->nama_alat) }}', nama_organisasi: '{{ addslashes($katalog->user->nama_ukm ?? $katalog->user->name) }}' }; showModalPinjam = true"
-                        class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition shadow-sm text-center">
-                        Ajukan Pinjam &rarr;
-                    </button>
-                    @else
-                    <button type="button" disabled
-                        class="w-full py-2 bg-gray-200 text-gray-400 text-xs font-semibold rounded-xl cursor-not-allowed text-center">
-                        Tidak Tersedia
-                    </button>
-                    @endif
+                    @empty
+                    <div class="col-span-full bg-white p-12 rounded-2xl border border-gray-200 text-center text-sm text-gray-400">
+                        Belum ada alat dari organisasi lain yang tersedia untuk dipinjam saat ini.
+                    </div>
+                    @endforelse
                 </div>
-                @empty
-                <div class="col-span-full bg-white p-12 rounded-2xl border border-gray-200 text-center text-sm text-gray-400">
-                    Belum ada alat dari organisasi lain yang tersedia untuk dipinjam saat ini.
+            </div>
+
+            <!-- TABEL STATUS PINJAMAN SAYA KE UKM LAIN -->
+            <section class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-gray-100">
+                    <h2 class="text-base font-bold text-gray-900">Status Pinjaman Saya ke Organisasi Lain</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">Tracking permohonan pinjam alat yang diajukan UKM Anda ke UKM lain.</p>
                 </div>
-                @endforelse
-            </div>
-        </div>
 
-        <!-- TABEL STATUS PINJAMAN SAYA KE UKM LAIN -->
-        <section class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
-            <div class="p-5 border-b border-gray-100">
-                <h2 class="text-base font-bold text-gray-900">Status Pinjaman Saya ke Organisasi Lain</h2>
-                <p class="text-xs text-gray-500 mt-0.5">Tracking permohonan pinjam alat yang diajukan UKM Anda ke UKM lain.</p>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                            <th class="py-3.5 px-5">Nama Alat</th>
-                            <th class="py-3.5 px-5">Keperluan Pinjam</th>
-                            <th class="py-3.5 px-5">Rencana Periode Pinjam</th>
-                            <th class="py-3.5 px-5">Status Pengajuan</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100 text-sm">
-                        @forelse ($pinjamanSaya as $pinjaman)
-                        <tr class="hover:bg-gray-50/50 transition">
-                            <td class="py-4 px-5 font-bold text-gray-900">{{ $pinjaman->alat->nama_alat ?? '-' }}</td>
-                            <td class="py-4 px-5 text-gray-600">{{ $pinjaman->alasan_pinjam ?? '-' }}</td>
-                            <td class="py-4 px-5 text-gray-800 font-medium text-xs whitespace-nowrap">
-                                {{ $pinjaman->tgl_pinjam ? \Carbon\Carbon::parse($pinjaman->tgl_pinjam)->format('d M') : '-' }}
-                                s/d
-                                {{ $pinjaman->tgl_kembali ? \Carbon\Carbon::parse($pinjaman->tgl_kembali)->format('d M Y') : '-' }}
-                            </td>
-                            <td class="py-4 px-5">
-                                @if ($pinjaman->status === 'pending')
-                                <div class="flex items-center gap-3">
-                                    <span class="px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold rounded-full">Menunggu ACC</span>
-                                    <button @click="cancelData = { id: '{{ $pinjaman->id }}', nama_alat: '{{ addslashes($pinjaman->alat->nama_alat ?? '') }}' }; showModalCancel = true"
-                                        class="text-xs font-semibold text-red-600 hover:text-red-800 underline">
-                                        Batalkan
-                                    </button>
-                                </div>
-                                @elseif ($pinjaman->status === 'approved')
-                                <span class="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-full">Disetujui</span>
-                                @elseif ($pinjaman->status === 'rejected')
-                                <span class="px-3 py-1 bg-red-50 text-red-700 border border-red-200 text-xs font-semibold rounded-full">Ditolak</span>
-                                @else
-                                <span class="px-3 py-1 bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold rounded-full">Selesai</span>
-                                @endif
-                            </td>
-                        </tr>
-                        @empty
-                        <tr>
-                            <td colspan="4" class="py-10 text-center text-sm text-gray-400">
-                                Anda belum pernah mengajukan peminjaman ke organisasi lain.
-                            </td>
-                        </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                <th class="py-3.5 px-5">Nama Alat</th>
+                                <th class="py-3.5 px-5">Keperluan Pinjam</th>
+                                <th class="py-3.5 px-5">Rencana Periode Pinjam</th>
+                                <th class="py-3.5 px-5">Status Pengajuan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm">
+                            @forelse ($pinjamanSaya as $pinjaman)
+                            <tr class="hover:bg-gray-50/50 transition">
+                                <td class="py-4 px-5 font-bold text-gray-900">{{ $pinjaman->alat->nama_alat ?? '-' }}</td>
+                                <td class="py-4 px-5 text-gray-600">{{ $pinjaman->alasan_pinjam ?? '-' }}</td>
+                                <td class="py-4 px-5 text-gray-800 font-medium text-xs whitespace-nowrap">
+                                    {{ $pinjaman->tgl_pinjam ? \Carbon\Carbon::parse($pinjaman->tgl_pinjam)->format('d M') : '-' }}
+                                    s/d
+                                    {{ $pinjaman->tgl_kembali ? \Carbon\Carbon::parse($pinjaman->tgl_kembali)->format('d M Y') : '-' }}
+                                </td>
+                                <td class="py-4 px-5">
+                                    @if ($pinjaman->status === 'pending')
+                                    <div class="flex items-center gap-3">
+                                        <span class="px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold rounded-full">Menunggu ACC</span>
+                                        <button @click="cancelData = { id: '{{ $pinjaman->id }}', nama_alat: '{{ addslashes($pinjaman->alat->nama_alat ?? '') }}' }; showModalCancel = true"
+                                            class="text-xs font-semibold text-red-600 hover:text-red-800 underline">
+                                            Batalkan
+                                        </button>
+                                    </div>
+                                    @elseif ($pinjaman->status === 'approved')
+                                    <span class="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-full">Disetujui</span>
+                                    @elseif ($pinjaman->status === 'rejected')
+                                    <span class="px-3 py-1 bg-red-50 text-red-700 border border-red-200 text-xs font-semibold rounded-full">Ditolak</span>
+                                    @else
+                                    <span class="px-3 py-1 bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold rounded-full">Selesai</span>
+                                    @endif
+                                </td>
+                            </tr>
+                            @empty
+                            <tr>
+                                <td colspan="4" class="py-10 text-center text-sm text-gray-400">
+                                    Anda belum pernah mengajukan peminjaman ke organisasi lain.
+                                </td>
+                            </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
 
         <!-- MODAL DARI KOMPONEN ADMIN -->

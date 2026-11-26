@@ -27,6 +27,8 @@
     showModalPinjam: false,
     showModalCancel: false,
     showModalPerpanjangan: false,
+    showModalProfile: false,
+    showModalLogout: false,
     selectedAlat: null,
     pinjamData: { id: '', nama_alat: '', nama_organisasi: '' },
     cancelData: { id: '', nama_alat: '' },
@@ -49,19 +51,25 @@
                 </div>
             </a>
 
-            <!-- User Info & Action Logout -->
-            <div class="flex items-center gap-4">
-                <div class="text-right hidden sm:block">
+            <!-- User Info, Edit Profil & Logout Modal Trigger -->
+            <div class="flex items-center gap-3">
+                <div class="text-right hidden sm:block mr-1">
                     <p class="text-xs font-bold text-gray-900 leading-tight">{{ auth()->user()->name }}</p>
                     <p class="text-[11px] text-gray-500 leading-tight">{{ auth()->user()->email }}</p>
                 </div>
 
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg transition">
-                        Keluar
-                    </button>
-                </form>
+                <button type="button" @click="showModalProfile = true"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold rounded-lg transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                    Edit Profil
+                </button>
+
+                <button type="button" @click="showModalLogout = true"
+                    class="px-3.5 py-2 bg-gray-100 hover:bg-red-50 hover:text-red-600 text-gray-700 text-xs font-semibold rounded-lg transition">
+                    Keluar
+                </button>
             </div>
         </div>
     </header>
@@ -109,7 +117,7 @@
                     <p class="text-xs text-gray-500 mt-0.5">Cek ketersediaan dan ajukan peminjaman sarana prasarana UKM kampus.</p>
                 </div>
                 <div class="w-full sm:w-80">
-                    <input type="text" x-model="searchQuery" placeholder="Cari nama barang atau kategori..."
+                    <input type="text" x-model="searchQuery" placeholder="Cari nama barang, kategori, atau UKM..."
                         class="w-full px-4 py-2 border border-gray-300 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm transition">
                 </div>
             </div>
@@ -117,7 +125,11 @@
             <!-- Grid Items Katalog -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 @forelse ($katalogAlats as $katalog)
-                <div x-show="searchQuery === '' || '{{ strtolower(addslashes($katalog->nama_alat)) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalog->kategori ?? '')) }}'.includes(searchQuery.toLowerCase())"
+                @php
+                $isTersedia = strtolower(trim($katalog->status ?? '')) === 'tersedia';
+                $namaUkm = $katalog->user->nama_ukm ?? $katalog->user->name ?? '';
+                @endphp
+                <div x-show="searchQuery === '' || '{{ strtolower(addslashes($katalog->nama_alat)) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalog->kategori ?? '')) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($namaUkm)) }}'.includes(searchQuery.toLowerCase())"
                     class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
                     <div>
                         <!-- Foto Produk -->
@@ -136,7 +148,7 @@
                                 {{ $katalog->kategori ?? 'Umum' }}
                             </span>
 
-                            @if ($katalog->status === 'tersedia')
+                            @if ($isTersedia)
                             <span class="text-[11px] text-emerald-600 font-semibold">
                                 Tersedia
                             </span>
@@ -149,11 +161,11 @@
 
                         <h3 class="font-bold text-gray-900 text-base mb-1 leading-snug">{{ $katalog->nama_alat }}</h3>
                         <p class="text-xs text-gray-500 font-medium mb-3">
-                            Pemilik: <span class="text-gray-800 font-semibold">{{ $katalog->user->nama_ukm ?? $katalog->user->name }}</span>
+                            Pemilik: <span class="text-gray-800 font-semibold">{{ $namaUkm }}</span>
                         </p>
 
                         <!-- TRACKING PEMINJAM SAAT BARANG DIPAKAI -->
-                        @if ($katalog->status !== 'tersedia' && $katalog->peminjamanAktif)
+                        @if (!$isTersedia && $katalog->peminjamanAktif)
                         <div class="mb-4 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-0.5">
                             <p>Dipinjam oleh: <span class="font-bold">{{ $katalog->peminjamanAktif->user->name ?? 'Mahasiswa' }}</span></p>
                             <p class="text-amber-700">Estimasi kembali: <span class="font-semibold">{{ \Carbon\Carbon::parse($katalog->peminjamanAktif->tgl_kembali)->format('d M Y') }}</span></p>
@@ -169,9 +181,9 @@
                             Detail
                         </button>
 
-                        @if ($katalog->status === 'tersedia')
+                        @if ($isTersedia)
                         <button type="button"
-                            @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ addslashes($katalog->nama_alat) }}', nama_organisasi: '{{ addslashes($katalog->user->nama_ukm ?? $katalog->user->name) }}' }; showModalPinjam = true"
+                            @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ addslashes($katalog->nama_alat) }}', nama_organisasi: '{{ addslashes($namaUkm) }}' }; showModalPinjam = true"
                             class="w-1/2 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition text-center shadow-sm">
                             Pinjam
                         </button>
@@ -354,17 +366,17 @@
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-gray-500">Status Ketersediaan</span>
-                                <template x-if="selectedAlat.status === 'tersedia'">
+                                <template x-if="(selectedAlat.status || '').toLowerCase().trim() === 'tersedia'">
                                     <span class="font-bold text-emerald-600">Tersedia</span>
                                 </template>
-                                <template x-if="selectedAlat.status !== 'tersedia'">
+                                <template x-if="(selectedAlat.status || '').toLowerCase().trim() !== 'tersedia'">
                                     <span class="font-bold text-amber-600">Sedang Dipinjam</span>
                                 </template>
                             </div>
                         </div>
 
                         <!-- TRACKING PEMINJAM AKTIF -->
-                        <template x-if="selectedAlat.status !== 'tersedia' && selectedAlat.peminjaman_aktif">
+                        <template x-if="(selectedAlat.status || '').toLowerCase().trim() !== 'tersedia' && selectedAlat.peminjaman_aktif">
                             <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 mb-4 text-xs space-y-1">
                                 <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-700">Informasi Peminjam Saat Ini</span>
                                 <div class="flex justify-between text-amber-950">
@@ -384,7 +396,7 @@
                                 Tutup
                             </button>
 
-                            <template x-if="selectedAlat.status === 'tersedia'">
+                            <template x-if="(selectedAlat.status || '').toLowerCase().trim() === 'tersedia'">
                                 <button type="button"
                                     @click="showModalDetail = false; pinjamData = { id: selectedAlat.id, nama_alat: selectedAlat.nama_alat, nama_organisasi: selectedAlat.user ? (selectedAlat.user.nama_ukm || selectedAlat.user.name) : 'Kampus' }; showModalPinjam = true"
                                     class="w-1/2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition shadow-sm">
@@ -392,7 +404,7 @@
                                 </button>
                             </template>
 
-                            <template x-if="selectedAlat.status !== 'tersedia'">
+                            <template x-if="(selectedAlat.status || '').toLowerCase().trim() !== 'tersedia'">
                                 <button type="button" disabled class="w-1/2 py-2.5 bg-gray-200 text-gray-400 rounded-xl text-xs font-semibold cursor-not-allowed">
                                     Tidak Tersedia
                                 </button>
@@ -423,12 +435,12 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 mb-1">Tgl Pinjam</label>
-                            <input type="date" name="tgl_pinjam" required class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <input type="date" name="tgl_pinjam" min="{{ date('Y-m-d') }}" required class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
                         </div>
 
                         <div>
                             <label class="block text-xs font-bold text-gray-700 mb-1">Tgl Kembali</label>
-                            <input type="date" name="tgl_kembali" required class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <input type="date" name="tgl_kembali" min="{{ date('Y-m-d') }}" required class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
                         </div>
                     </div>
 
@@ -476,7 +488,7 @@
 
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Tanggal Pengembalian Baru</label>
-                        <input type="date" name="tgl_pengajuan_kembali" required class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        <input type="date" name="tgl_pengajuan_kembali" :min="perpanjanganData.tgl_kembali" required class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
                     </div>
 
                     <div>
@@ -498,6 +510,79 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL EDIT PROFIL ==================== -->
+        <div x-show="showModalProfile" x-cloak x-transition class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div @click.away="showModalProfile = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
+                <div class="flex justify-between items-center pb-3 border-b border-gray-100 mb-4">
+                    <h3 class="text-base font-bold text-gray-900">Edit Profil Akun</h3>
+                    <button type="button" @click="showModalProfile = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg leading-none">&times;</button>
+                </div>
+
+                <form method="POST" action="{{ route('profile.update') }}" class="space-y-4">
+                    @csrf
+                    @method('PATCH')
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Nama Lengkap</label>
+                        <input type="text" name="name" value="{{ auth()->user()->name }}" required
+                            class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Alamat Email</label>
+                        <input type="email" name="email" value="{{ auth()->user()->email }}" required
+                            class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">No. WhatsApp (Opsional)</label>
+                        <input type="text" name="no_hp" value="{{ auth()->user()->no_hp ?? '' }}" placeholder="Contoh: 081234567890"
+                            class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                        <button type="button" @click="showModalProfile = false"
+                            class="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">
+                            Batal
+                        </button>
+                        <button type="submit"
+                            class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition">
+                            Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL KONFIRMASI LOGOUT ==================== -->
+        <div x-show="showModalLogout" x-cloak x-transition class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div @click.away="showModalLogout = false" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-gray-200 text-center">
+                <div class="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                </div>
+
+                <h3 class="text-base font-bold text-gray-900 mb-1">Keluar dari Akun?</h3>
+                <p class="text-xs text-gray-500 mb-5">Sesi Anda akan diakhiri dan Anda harus login kembali untuk mengakses portal.</p>
+
+                <div class="flex justify-center gap-2">
+                    <button type="button" @click="showModalLogout = false"
+                        class="w-1/2 py-2.5 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition">
+                        Tidak
+                    </button>
+
+                    <form method="POST" action="{{ route('logout') }}" class="w-1/2">
+                        @csrf
+                        <button type="submit"
+                            class="w-full py-2.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-sm transition">
+                            Ya, Keluar
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
 
