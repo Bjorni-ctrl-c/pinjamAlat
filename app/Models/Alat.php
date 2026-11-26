@@ -10,13 +10,16 @@ class Alat extends Model
     use HasFactory;
 
     protected $fillable = [
-    'user_id',
-    'nama_alat',
-    'kategori',
-    'deskripsi',
-    'foto_path',
-    'status',
-];
+        'user_id',
+        'nama_alat',
+        'kategori',
+        'stok_total',
+        'stok_tersedia',
+        'deskripsi',
+        'foto_path',
+        'status',
+
+    ];
 
     public function user()
     {
@@ -27,8 +30,10 @@ class Alat extends Model
     {
         return $this->hasMany(Peminjaman::class);
     }
-    public function peminjamanAktif()
+    public function peminjamansAktif()
     {
-        return $this->hasOne(Peminjaman::class)->where('status', 'approved')->latestOfMany();
+        return $this->hasMany(Peminjaman::class)
+            ->where('status', 'approved')
+            ->orderBy('tgl_kembali', 'asc');
     }
 }

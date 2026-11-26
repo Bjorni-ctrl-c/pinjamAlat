@@ -31,7 +31,7 @@
     showModalProfile: false,
     showModalLogout: false,
     selectedAlat: null,
-    pinjamData: { id: '', nama_alat: '', nama_organisasi: '' },
+    pinjamData: { id: '', nama_alat: '', nama_organisasi: '', stok_tersedia: 1 },
     cancelData: { id: '', nama_alat: '' },
     perpanjanganData: { id: '', nama_alat: '', tgl_kembali: '' },
 
@@ -149,7 +149,7 @@
             <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h2 class="text-lg font-bold text-gray-900">Katalog Inventaris UKM</h2>
-                    <p class="text-xs text-gray-500 mt-0.5">Cek ketersediaan dan ajukan peminjaman sarana prasarana UKM kampus.</p>
+                    <p class="text-xs text-gray-500 mt-0.5">Cek ketersediaan stok dan ajukan peminjaman sarana prasarana UKM kampus.</p>
                 </div>
                 <div class="w-full sm:w-80">
                     <input type="text" x-model="searchQuery" placeholder="Cari nama barang, kategori, atau UKM..."
@@ -216,8 +216,10 @@
                                         <div>
                                             <div class="flex items-center justify-between gap-2 mb-1.5">
                                                 <span class="px-2 py-0.5 bg-blue-50 text-blue-600 text-[10px] font-semibold rounded-full" x-text="item.kategori"></span>
-                                                <span x-show="item.status === 'tersedia'" class="text-[10px] font-bold text-emerald-600">Tersedia</span>
-                                                <span x-show="item.status !== 'tersedia'" class="text-[10px] font-bold text-amber-600">Sedang Dipinjam</span>
+                                                <span x-show="(item.stok_tersedia ?? 1) > 0" class="text-[10px] font-bold text-emerald-600">
+                                                    Tersedia (<span x-text="item.stok_tersedia ?? 1"></span> unit)
+                                                </span>
+                                                <span x-show="(item.stok_tersedia ?? 1) <= 0" class="text-[10px] font-bold text-amber-600">Habis Dipinjam</span>
                                             </div>
                                             <h4 class="font-bold text-gray-900 text-sm" x-text="item.nama_alat"></h4>
                                             <p class="text-[11px] text-gray-500 mb-2">UKM: <strong class="text-gray-700" x-text="item.nama_organisasi"></strong></p>
@@ -225,14 +227,14 @@
                                         </div>
 
                                         <div>
-                                            <template x-if="item.status === 'tersedia'">
+                                            <template x-if="(item.stok_tersedia ?? 1) > 0">
                                                 <button type="button"
-                                                    @click="pinjamData = { id: item.id, nama_alat: item.nama_alat, nama_organisasi: item.nama_organisasi }; showModalPinjam = true"
+                                                    @click="pinjamData = { id: item.id, nama_alat: item.nama_alat, nama_organisasi: item.nama_organisasi, stok_tersedia: item.stok_tersedia ?? 1 }; showModalPinjam = true"
                                                     class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition shadow-sm">
                                                     Pinjam Alat Ini &rarr;
                                                 </button>
                                             </template>
-                                            <template x-if="item.status !== 'tersedia'">
+                                            <template x-if="(item.stok_tersedia ?? 1) <= 0">
                                                 <button type="button" disabled class="w-full py-2 bg-gray-100 text-gray-400 text-xs font-semibold rounded-lg cursor-not-allowed">
                                                     Tidak Tersedia
                                                 </button>
@@ -254,7 +256,9 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 @forelse ($katalogAlats as $katalog)
                 @php
-                $isTersedia = strtolower(trim($katalog->status ?? '')) === 'tersedia';
+                $stokTotal = $katalog->stok_total ?? 1;
+                $stokTersedia = $katalog->stok_tersedia ?? ($katalog->status === 'tersedia' ? 1 : 0);
+                $isTersedia = $stokTersedia > 0;
                 $namaUkm = $katalog->user->nama_ukm ?? $katalog->user->name ?? '';
                 @endphp
                 <div x-show="searchQuery === '' || '{{ strtolower(addslashes($katalog->nama_alat)) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalog->kategori ?? '')) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($namaUkm)) }}'.includes(searchQuery.toLowerCase())"
@@ -271,18 +275,18 @@
                             @endif
                         </div>
 
-                        <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center justify-between gap-2 mb-2">
                             <span class="px-2.5 py-0.5 bg-blue-50 text-blue-600 border border-blue-100 text-[11px] font-semibold rounded-full">
                                 {{ $katalog->kategori ?? 'Umum' }}
                             </span>
 
                             @if ($isTersedia)
                             <span class="text-[11px] text-emerald-600 font-semibold">
-                                Tersedia
+                                Tersedia ({{ $stokTersedia }}/{{ $stokTotal }} unit)
                             </span>
                             @else
                             <span class="text-[11px] text-amber-600 font-semibold">
-                                Sedang Dipinjam
+                                Habis (0/{{ $stokTotal }} unit)
                             </span>
                             @endif
                         </div>
@@ -292,11 +296,15 @@
                             Pemilik: <span class="text-gray-800 font-semibold">{{ $namaUkm }}</span>
                         </p>
 
-                        <!-- TRACKING PEMINJAM SAAT BARANG DIPAKAI -->
-                        @if (!$isTersedia && $katalog->peminjamanAktif)
-                        <div class="mb-4 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-0.5">
-                            <p>Dipinjam oleh: <span class="font-bold">{{ $katalog->peminjamanAktif->user->name ?? 'Mahasiswa' }}</span></p>
-                            <p class="text-amber-700">Estimasi kembali: <span class="font-semibold">{{ \Carbon\Carbon::parse($katalog->peminjamanAktif->tgl_kembali)->format('d M Y') }}</span></p>
+                        <!-- TRACKING SEMUA PEMINJAM AKTIF -->
+                        @if ($katalog->peminjamansAktif && $katalog->peminjamansAktif->count() > 0)
+                        <div class="mb-4 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-1.5">
+                            @foreach ($katalog->peminjamansAktif as $aktif)
+                            <div class="{{ !$loop->last ? 'pb-1.5 border-b border-amber-200/70' : '' }}">
+                                <p>Dipinjam: <span class="font-bold">{{ $aktif->user->name ?? 'Mahasiswa' }}</span> ({{ $aktif->jumlah ?? 1 }} unit)</p>
+                                <p class="text-amber-700">Kembali: <span class="font-semibold">{{ \Carbon\Carbon::parse($aktif->tgl_kembali)->format('d M Y') }}</span></p>
+                            </div>
+                            @endforeach
                         </div>
                         @endif
                     </div>
@@ -311,7 +319,7 @@
 
                         @if ($isTersedia)
                         <button type="button"
-                            @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ addslashes($katalog->nama_alat) }}', nama_organisasi: '{{ addslashes($namaUkm) }}' }; showModalPinjam = true"
+                            @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ addslashes($katalog->nama_alat) }}', nama_organisasi: '{{ addslashes($namaUkm) }}', stok_tersedia: {{ $stokTersedia }} }; showModalPinjam = true"
                             class="w-1/2 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition text-center shadow-sm">
                             Pinjam
                         </button>
@@ -352,8 +360,13 @@
                             @forelse ($pinjamanSaya as $pinjam)
                             <tr class="hover:bg-gray-50/50 transition">
                                 <td class="py-4 px-5">
-                                    <div class="font-bold text-gray-900">{{ $pinjam->alat->nama_alat ?? '-' }}</div>
-                                    <div class="text-xs text-gray-500 font-medium">
+                                    <div class="font-bold text-gray-900 flex items-center gap-2">
+                                        <span>{{ $pinjam->alat->nama_alat ?? '-' }}</span>
+                                        <span class="px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-semibold rounded-md">
+                                            {{ $pinjam->jumlah ?? 1 }} unit
+                                        </span>
+                                    </div>
+                                    <div class="text-xs text-gray-500 font-medium mt-0.5">
                                         UKM: {{ $pinjam->alat->user->nama_ukm ?? $pinjam->alat->user->name ?? 'Organisasi' }}
                                     </div>
                                 </td>
@@ -387,7 +400,7 @@
                                         @php
                                         $noHp = $pinjam->alat->user->no_hp ?? null;
                                         $waNumber = $noHp ? preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $noHp)) : null;
-                                        $pesan = 'Halo Admin ' . ($pinjam->alat->user->nama_ukm ?? $pinjam->alat->user->name) . ', pengajuan peminjaman ' . ($pinjam->alat->nama_alat ?? 'alat') . ' saya sudah disetujui. Saya mau koordinasi untuk pengambilan barang.';
+                                        $pesan = 'Halo Admin ' . ($pinjam->alat->user->nama_ukm ?? $pinjam->alat->user->name) . ', pengajuan peminjaman ' . ($pinjam->alat->nama_alat ?? 'alat') . ' (' . ($pinjam->jumlah ?? 1) . ' unit) saya sudah disetujui. Saya mau koordinasi untuk pengambilan barang.';
                                         @endphp
 
                                         @if($waNumber)
@@ -489,32 +502,45 @@
                                 <span class="font-mono font-bold text-gray-800" x-text="'ALT-' + String(selectedAlat.id).padStart(3, '0')"></span>
                             </div>
                             <div class="flex justify-between">
+                                <span class="text-gray-500">Ketersediaan Stok</span>
+                                <span class="font-bold text-gray-800" x-text="(selectedAlat.stok_tersedia ?? 1) + ' / ' + (selectedAlat.stok_total ?? 1) + ' unit'"></span>
+                            </div>
+                            <div class="flex justify-between">
                                 <span class="text-gray-500">Kondisi Alat</span>
                                 <span class="font-semibold text-emerald-600">Baik / Layak Pakai</span>
                             </div>
                             <div class="flex justify-between">
-                                <span class="text-gray-500">Status Ketersediaan</span>
-                                <template x-if="(selectedAlat.status || '').toLowerCase().trim() === 'tersedia'">
+                                <span class="text-gray-500">Status</span>
+                                <template x-if="(selectedAlat.stok_tersedia ?? 1) > 0">
                                     <span class="font-bold text-emerald-600">Tersedia</span>
                                 </template>
-                                <template x-if="(selectedAlat.status || '').toLowerCase().trim() !== 'tersedia'">
-                                    <span class="font-bold text-amber-600">Sedang Dipinjam</span>
+                                <template x-if="(selectedAlat.stok_tersedia ?? 1) <= 0">
+                                    <span class="font-bold text-amber-600">Habis Dipinjam</span>
                                 </template>
                             </div>
                         </div>
 
-                        <!-- TRACKING PEMINJAM AKTIF -->
-                        <template x-if="(selectedAlat.status || '').toLowerCase().trim() !== 'tersedia' && selectedAlat.peminjaman_aktif">
-                            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 mb-4 text-xs space-y-1">
-                                <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-700">Informasi Peminjam Saat Ini</span>
-                                <div class="flex justify-between text-amber-950">
-                                    <span>Dipinjam oleh:</span>
-                                    <strong x-text="selectedAlat.peminjaman_aktif.user ? selectedAlat.peminjaman_aktif.user.name : 'Mahasiswa'"></strong>
-                                </div>
-                                <div class="flex justify-between text-amber-950">
-                                    <span>Estimasi Kembali:</span>
-                                    <strong x-text="new Date(selectedAlat.peminjaman_aktif.tgl_kembali).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })"></strong>
-                                </div>
+                        <!-- TRACKING SEMUA PEMINJAM AKTIF -->
+                        <template x-if="selectedAlat.peminjamans_aktif && selectedAlat.peminjamans_aktif.length > 0">
+                            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 mb-4 text-xs space-y-2.5 max-h-40 overflow-y-auto">
+                                <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                                    Informasi Peminjam Saat Ini (<span x-text="selectedAlat.peminjamans_aktif.length"></span> Transaksi)
+                                </span>
+                                <template x-for="aktif in selectedAlat.peminjamans_aktif" :key="aktif.id">
+                                    <div class="pt-2 border-t border-amber-200/70 first:pt-0 first:border-t-0 space-y-0.5">
+                                        <div class="flex justify-between text-amber-950">
+                                            <span>Dipinjam oleh:</span>
+                                            <strong>
+                                                <span x-text="aktif.user ? aktif.user.name : 'Mahasiswa'"></span>
+                                                (<span x-text="aktif.jumlah ?? 1"></span> unit)
+                                            </strong>
+                                        </div>
+                                        <div class="flex justify-between text-amber-950">
+                                            <span>Estimasi Kembali:</span>
+                                            <strong x-text="new Date(aktif.tgl_kembali).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })"></strong>
+                                        </div>
+                                    </div>
+                                </template>
                             </div>
                         </template>
 
@@ -524,15 +550,15 @@
                                 Tutup
                             </button>
 
-                            <template x-if="(selectedAlat.status || '').toLowerCase().trim() === 'tersedia'">
+                            <template x-if="(selectedAlat.stok_tersedia ?? 1) > 0">
                                 <button type="button"
-                                    @click="showModalDetail = false; pinjamData = { id: selectedAlat.id, nama_alat: selectedAlat.nama_alat, nama_organisasi: selectedAlat.user ? (selectedAlat.user.nama_ukm || selectedAlat.user.name) : 'Kampus' }; showModalPinjam = true"
+                                    @click="showModalDetail = false; pinjamData = { id: selectedAlat.id, nama_alat: selectedAlat.nama_alat, nama_organisasi: selectedAlat.user ? (selectedAlat.user.nama_ukm || selectedAlat.user.name) : 'Kampus', stok_tersedia: selectedAlat.stok_tersedia ?? 1 }; showModalPinjam = true"
                                     class="w-1/2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition shadow-sm">
                                     Ajukan Pinjam
                                 </button>
                             </template>
 
-                            <template x-if="(selectedAlat.status || '').toLowerCase().trim() !== 'tersedia'">
+                            <template x-if="(selectedAlat.stok_tersedia ?? 1) <= 0">
                                 <button type="button" disabled class="w-1/2 py-2.5 bg-gray-200 text-gray-400 rounded-xl text-xs font-semibold cursor-not-allowed">
                                     Tidak Tersedia
                                 </button>
@@ -554,6 +580,14 @@
                 <form action="{{ route('peminjaman.store') }}" method="POST" class="space-y-4">
                     @csrf
                     <input type="hidden" name="alat_id" :value="pinjamData.id">
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">
+                            Jumlah Unit (Tersedia: <span class="text-blue-600" x-text="pinjamData.stok_tersedia"></span> unit)
+                        </label>
+                        <input type="number" name="jumlah" value="1" min="1" :max="pinjamData.stok_tersedia" required
+                            class="w-full text-xs sm:text-sm border-gray-300 rounded-xl shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
 
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Keperluan Kegiatan</label>

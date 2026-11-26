@@ -14,6 +14,7 @@ class Peminjaman extends Model
     protected $fillable = [
         'user_id',
         'alat_id',
+        'jumlah',
         'alasan_pinjam',
         'tgl_pinjam',
         'tgl_kembali',

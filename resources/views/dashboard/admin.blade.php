@@ -32,8 +32,8 @@
     showModalProfile: false,
     showModalTambahAlat: false,
     showModalEditAlat: false,
-    editData: { id: '', nama_alat: '', kategori: '' },
-    pinjamData: { id: '', nama_alat: '', nama_organisasi: '' },
+    editData: { id: '', nama_alat: '', kategori: '', stok_total: 1 },
+    pinjamData: { id: '', nama_alat: '', nama_organisasi: '', stok_tersedia: 1 },
     rejectData: { id: '', nama_alat: '' },
     cancelData: { id: '', nama_alat: '' },
     profileData: { 
@@ -61,6 +61,16 @@
             <span>{{ session('error') }}</span>
         </div>
         @endif
+        @if ($errors->any())
+        <div class="mb-6 p-4 bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm font-semibold rounded-xl shadow-sm">
+            <p class="font-bold mb-1">Gagal menyimpan data:</p>
+            <ul class="list-disc list-inside space-y-0.5 text-xs">
+                @foreach ($errors->all() as $err)
+                <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+        @endif
 
         <!-- RINGKASAN METRIK GLOBAL -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
@@ -75,7 +85,9 @@
             <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Inventaris UKM</p>
-                    <h3 class="text-2xl font-extrabold text-gray-900 mt-1">{{ $alats->count() }} <span class="text-xs font-medium text-gray-400">item</span></h3>
+                    <h3 class="text-2xl font-extrabold text-gray-900 mt-1">
+                        {{ $alats->count() }} <span class="text-xs font-medium text-gray-400">jenis ({{ $alats->sum(fn($a) => $a->stok_total ?? 1) }} unit)</span>
+                    </h3>
                 </div>
                 <div class="w-10 h-10 bg-blue-50 text-blue-600 font-bold rounded-xl flex items-center justify-center text-xs">UNIT</div>
             </div>
@@ -83,7 +95,10 @@
             <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Sedang Dipinjam</p>
-                    <h3 class="text-2xl font-extrabold text-gray-900 mt-1">{{ $alats->where('status', 'dipakai')->count() }} <span class="text-xs font-medium text-gray-400">barang</span></h3>
+                    <h3 class="text-2xl font-extrabold text-gray-900 mt-1">
+                        {{ $alats->sum(fn($a) => max(0, ($a->stok_total ?? 1) - ($a->stok_tersedia ?? ($a->status === 'tersedia' ? 1 : 0)))) }}
+                        <span class="text-xs font-medium text-gray-400">unit aktif</span>
+                    </h3>
                 </div>
                 <div class="w-10 h-10 bg-amber-50 text-amber-600 font-bold rounded-xl flex items-center justify-center text-xs">AKTIF</div>
             </div>
@@ -135,7 +150,7 @@
                         <thead>
                             <tr class="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                                 <th class="py-3.5 px-5">Peminjam</th>
-                                <th class="py-3.5 px-5">Nama Alat</th>
+                                <th class="py-3.5 px-5">Nama Alat & Jumlah</th>
                                 <th class="py-3.5 px-5">Keperluan Kegiatan</th>
                                 <th class="py-3.5 px-5">Periode Pinjam</th>
                                 <th class="py-3.5 px-5 text-center">Aksi Persetujuan</th>
@@ -155,7 +170,12 @@
                                     </a>
                                     @endif
                                 </td>
-                                <td class="py-4 px-5 font-semibold text-gray-800">{{ $item->alat->nama_alat ?? '-' }}</td>
+                                <td class="py-4 px-5 font-semibold text-gray-800">
+                                    <span>{{ $item->alat->nama_alat ?? '-' }}</span>
+                                    <span class="ml-1.5 px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-100 text-xs font-bold rounded-md">
+                                        {{ $item->jumlah ?? 1 }} unit
+                                    </span>
+                                </td>
                                 <td class="py-4 px-5 text-gray-600 max-w-xs truncate">{{ $item->alasan_pinjam ?? '-' }}</td>
                                 <td class="py-4 px-5 text-gray-800 font-medium text-xs whitespace-nowrap">
                                     {{ $item->tgl_pinjam ? \Carbon\Carbon::parse($item->tgl_pinjam)->format('d M') : '-' }}
@@ -205,7 +225,7 @@
                         <thead>
                             <tr class="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                                 <th class="py-3.5 px-5">Peminjam</th>
-                                <th class="py-3.5 px-5">Nama Alat</th>
+                                <th class="py-3.5 px-5">Nama Alat & Jumlah</th>
                                 <th class="py-3.5 px-5">Status</th>
                                 <th class="py-3.5 px-5">Perpanjangan Waktu</th>
                                 <th class="py-3.5 px-5">Periode Pinjam</th>
@@ -223,7 +243,12 @@
                                     </a>
                                     @endif
                                 </td>
-                                <td class="py-4 px-5 text-gray-800 font-medium">{{ $riwayat->alat->nama_alat ?? '-' }}</td>
+                                <td class="py-4 px-5 text-gray-800 font-medium">
+                                    <span>{{ $riwayat->alat->nama_alat ?? '-' }}</span>
+                                    <span class="ml-1.5 px-2 py-0.5 bg-gray-100 text-gray-700 text-xs font-semibold rounded-md">
+                                        {{ $riwayat->jumlah ?? 1 }} unit
+                                    </span>
+                                </td>
                                 <td class="py-4 px-5">
                                     @if ($riwayat->status === 'approved')
                                     <span class="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold rounded-full">Dipinjam</span>
@@ -328,7 +353,7 @@
                 <div class="p-5 border-b border-gray-100 flex items-center justify-between">
                     <div>
                         <h2 class="text-base font-bold text-gray-900">Daftar Inventaris Alat UKM</h2>
-                        <p class="text-xs text-gray-500 mt-0.5">Kelola barang, update status ketersediaan, atau tambah unit baru.</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Kelola barang, stok unit tersedia, atau tambah unit baru.</p>
                     </div>
                     <button @click="showModalTambahAlat = true" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition shadow-sm">
                         + Tambah Alat Baru
@@ -342,12 +367,17 @@
                                 <th class="py-3.5 px-5">Foto</th>
                                 <th class="py-3.5 px-5">Nama Barang</th>
                                 <th class="py-3.5 px-5">Kategori</th>
+                                <th class="py-3.5 px-5">Stok Unit</th>
                                 <th class="py-3.5 px-5">Status Ketersediaan</th>
                                 <th class="py-3.5 px-5 text-center">Aksi Manajemen</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 text-sm">
                             @forelse ($alats as $alat)
+                            @php
+                            $stokTotal = $alat->stok_total ?? 1;
+                            $stokTersedia = $alat->stok_tersedia ?? ($alat->status === 'tersedia' ? 1 : 0);
+                            @endphp
                             <tr class="hover:bg-gray-50/50 transition">
                                 <td class="py-3.5 px-5">
                                     @if($alat->foto_path)
@@ -366,15 +396,19 @@
                                     </span>
                                 </td>
                                 <td class="py-4 px-5">
-                                    @if ($alat->status === 'dipakai')
-                                    <span class="inline-block px-3 py-1 bg-amber-500 text-white text-xs font-semibold rounded-full">
-                                        Dipakai
-                                    </span>
-                                    @else
-                                    <span class="inline-block px-3 py-1 bg-emerald-600 text-white text-xs font-semibold rounded-full">
-                                        Tersedia
-                                    </span>
-                                    @endif
+                                    <span class="font-bold text-gray-900">{{ $stokTersedia }}</span>
+                                    <span class="text-xs text-gray-500">/ {{ $stokTotal }} unit</span>
+                                </td>
+                                <td class="py-4 px-5">
+                                    @if ($stokTersedia <= 0)
+                                        <span class="inline-block px-3 py-1 bg-amber-500 text-white text-xs font-semibold rounded-full">
+                                        Habis Dipakai
+                                        </span>
+                                        @else
+                                        <span class="inline-block px-3 py-1 bg-emerald-600 text-white text-xs font-semibold rounded-full">
+                                            Tersedia
+                                        </span>
+                                        @endif
                                 </td>
                                 <td class="py-4 px-5 text-center">
                                     <div class="flex items-center justify-center gap-2">
@@ -386,7 +420,7 @@
                                             </button>
                                         </form>
 
-                                        <button @click="editData = { id: '{{ $alat->id }}', nama_alat: '{{ addslashes($alat->nama_alat) }}', kategori: '{{ addslashes($alat->kategori) }}' }; showModalEditAlat = true" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg transition shadow-sm">
+                                        <button @click="editData = { id: '{{ $alat->id }}', nama_alat: '{{ addslashes($alat->nama_alat) }}', kategori: '{{ addslashes($alat->kategori) }}', stok_total: {{ $stokTotal }} }; showModalEditAlat = true" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg transition shadow-sm">
                                             Edit
                                         </button>
 
@@ -402,7 +436,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="5" class="py-10 text-center text-sm text-gray-400">
+                                <td colspan="6" class="py-10 text-center text-sm text-gray-400">
                                     Belum ada alat inventaris yang didaftarkan.
                                 </td>
                             </tr>
@@ -429,6 +463,11 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                     @forelse ($katalogAlats as $katalog)
+                    @php
+                    $katalogStokTotal = $katalog->stok_total ?? 1;
+                    $katalogStokTersedia = $katalog->stok_tersedia ?? (strtolower($katalog->status) === 'tersedia' ? 1 : 0);
+                    $katalogTersedia = $katalogStokTersedia > 0 && strtolower($katalog->status) === 'tersedia';
+                    @endphp
                     <div x-show="searchQuery === '' || '{{ strtolower(addslashes($katalog->nama_alat)) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalog->kategori ?? '')) }}'.includes(searchQuery.toLowerCase())"
                         class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
                         <div>
@@ -442,15 +481,19 @@
                                 @endif
                             </div>
 
-                            <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center justify-between gap-2 mb-2">
                                 <span class="px-2.5 py-0.5 bg-blue-50 text-blue-600 text-[11px] font-semibold rounded-full border border-blue-100">
                                     {{ $katalog->kategori ?? 'Umum' }}
                                 </span>
 
-                                @if (strtolower($katalog->status) === 'tersedia')
-                                <span class="text-[11px] text-emerald-600 font-semibold">Tersedia</span>
+                                @if ($katalogTersedia)
+                                <span class="text-[11px] text-emerald-600 font-semibold">
+                                    Tersedia ({{ $katalogStokTersedia }}/{{ $katalogStokTotal }})
+                                </span>
                                 @else
-                                <span class="text-[11px] text-amber-600 font-semibold">Sedang Dipinjam</span>
+                                <span class="text-[11px] text-amber-600 font-semibold">
+                                    Habis (0/{{ $katalogStokTotal }})
+                                </span>
                                 @endif
                             </div>
 
@@ -468,17 +511,17 @@
                             @endif
 
                             <!-- TRACKING PEMINJAM SAAT BARANG DIPAKAI -->
-                            @if (strtolower($katalog->status) !== 'tersedia' && $katalog->peminjamanAktif)
+                            @if ($katalog->peminjamanAktif)
                             <div class="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-0.5">
-                                <p>Dipinjam oleh: <span class="font-bold">{{ $katalog->peminjamanAktif->user->name ?? 'Mahasiswa' }}</span></p>
+                                <p>Dipinjam oleh: <span class="font-bold">{{ $katalog->peminjamanAktif->user->name ?? 'Mahasiswa' }}</span> ({{ $katalog->peminjamanAktif->jumlah ?? 1 }} unit)</p>
                                 <p class="text-amber-700">Estimasi kembali: <span class="font-semibold">{{ \Carbon\Carbon::parse($katalog->peminjamanAktif->tgl_kembali)->format('d M Y') }}</span></p>
                             </div>
                             @endif
                         </div>
 
-                        @if (strtolower($katalog->status) === 'tersedia')
+                        @if ($katalogTersedia)
                         <button type="button"
-                            @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ addslashes($katalog->nama_alat) }}', nama_organisasi: '{{ addslashes($katalog->user->nama_ukm ?? $katalog->user->name) }}' }; showModalPinjam = true"
+                            @click="pinjamData = { id: '{{ $katalog->id }}', nama_alat: '{{ addslashes($katalog->nama_alat) }}', nama_organisasi: '{{ addslashes($katalog->user->nama_ukm ?? $katalog->user->name) }}', stok_tersedia: {{ $katalogStokTersedia }} }; showModalPinjam = true"
                             class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition shadow-sm text-center">
                             Ajukan Pinjam &rarr;
                         </button>
@@ -497,6 +540,10 @@
                 </div>
             </div>
 
+
+
+
+
             <!-- TABEL STATUS PINJAMAN SAYA KE UKM LAIN -->
             <section class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
                 <div class="p-5 border-b border-gray-100">
@@ -508,7 +555,7 @@
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                                <th class="py-3.5 px-5">Nama Alat</th>
+                                <th class="py-3.5 px-5">Nama Alat & Jumlah</th>
                                 <th class="py-3.5 px-5">Keperluan Pinjam</th>
                                 <th class="py-3.5 px-5">Rencana Periode Pinjam</th>
                                 <th class="py-3.5 px-5">Status Pengajuan</th>
@@ -517,7 +564,12 @@
                         <tbody class="divide-y divide-gray-100 text-sm">
                             @forelse ($pinjamanSaya as $pinjaman)
                             <tr class="hover:bg-gray-50/50 transition">
-                                <td class="py-4 px-5 font-bold text-gray-900">{{ $pinjaman->alat->nama_alat ?? '-' }}</td>
+                                <td class="py-4 px-5 font-bold text-gray-900">
+                                    <span>{{ $pinjaman->alat->nama_alat ?? '-' }}</span>
+                                    <span class="ml-1.5 px-2 py-0.5 bg-blue-50 text-blue-700 text-xs font-semibold rounded-md">
+                                        {{ $pinjaman->jumlah ?? 1 }} unit
+                                    </span>
+                                </td>
                                 <td class="py-4 px-5 text-gray-600">{{ $pinjaman->alasan_pinjam ?? '-' }}</td>
                                 <td class="py-4 px-5 text-gray-800 font-medium text-xs whitespace-nowrap">
                                     {{ $pinjaman->tgl_pinjam ? \Carbon\Carbon::parse($pinjaman->tgl_pinjam)->format('d M') : '-' }}

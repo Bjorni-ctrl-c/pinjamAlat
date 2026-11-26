@@ -13,15 +13,22 @@
                 <input type="text" name="nama_alat" required placeholder="Contoh: Sony A6400" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
             </div>
 
-            <div class="mb-3">
-                <label class="block text-xs font-semibold text-gray-700 mb-1">Kategori Alat</label>
-                <select name="kategori" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
-                    <option value="" disabled selected>-- Pilih Kategori --</option>
-                    <option value="Kamera">Kamera</option>
-                    <option value="Audio">Audio</option>
-                    <option value="Proyektor">Proyektor</option>
-                    <option value="Lainnya">Lainnya</option>
-                </select>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Kategori Alat</label>
+                    <select name="kategori" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        <option value="" disabled selected>-- Pilih Kategori --</option>
+                        <option value="Kamera">Kamera</option>
+                        <option value="Audio">Audio</option>
+                        <option value="Proyektor">Proyektor</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Jumlah Stok (Unit)</label>
+                    <input type="number" name="stok_total" value="1" min="1" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                </div>
             </div>
 
             <div class="mb-5">
@@ -39,11 +46,11 @@
 </div>
 
 <!-- MODAL 2: EDIT ALAT -->
-<div x-show="showModalEdit" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" x-cloak x-transition>
-    <div @click.away="showModalEdit = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
+<div x-show="showModalEditAlat" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" x-cloak x-transition>
+    <div @click.away="showModalEditAlat = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
         <div class="flex justify-between items-center mb-4 border-b pb-3">
             <h3 class="text-base font-bold text-gray-900">✏️ Edit Data Alat</h3>
-            <button @click="showModalEdit = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
+            <button type="button" @click="showModalEditAlat = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
         </div>
 
         <form method="POST" :action="'/alat/' + editData.id" enctype="multipart/form-data">
@@ -55,14 +62,21 @@
                 <input type="text" name="nama_alat" x-model="editData.nama_alat" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
             </div>
 
-            <div class="mb-3">
-                <label class="block text-xs font-semibold text-gray-700 mb-1">Kategori</label>
-                <select name="kategori" x-model="editData.kategori" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
-                    <option value="Kamera">Kamera</option>
-                    <option value="Audio">Audio</option>
-                    <option value="Proyektor">Proyektor</option>
-                    <option value="Lainnya">Lainnya</option>
-                </select>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Kategori</label>
+                    <select name="kategori" x-model="editData.kategori" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                        <option value="Kamera">Kamera</option>
+                        <option value="Audio">Audio</option>
+                        <option value="Proyektor">Proyektor</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Jumlah Stok Total</label>
+                    <input type="number" name="stok_total" x-model="editData.stok_total" min="1" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                </div>
             </div>
 
             <div class="mb-5">
@@ -71,7 +85,7 @@
             </div>
 
             <div class="flex justify-end gap-2">
-                <button type="button" @click="showModalEdit = false" class="px-4 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50">Batal</button>
+                <button type="button" @click="showModalEditAlat = false" class="px-4 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50">Batal</button>
                 <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-xl shadow-sm">Update Alat</button>
             </div>
         </form>
@@ -83,7 +97,7 @@
     <div @click.away="showModalPinjam = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
         <div class="flex justify-between items-center mb-4 border-b pb-3">
             <h3 class="text-base font-bold text-gray-900">Ajukan Peminjaman Alat</h3>
-            <button @click="showModalPinjam = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
+            <button type="button" @click="showModalPinjam = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
         </div>
 
         <form method="POST" action="{{ route('peminjaman.store') }}">
@@ -96,6 +110,13 @@
             </div>
 
             <div class="mb-3">
+                <label class="block text-xs font-semibold text-gray-700 mb-1">
+                    Jumlah Unit (Tersedia: <span class="text-blue-600 font-bold" x-text="pinjamData.stok_tersedia"></span> unit)
+                </label>
+                <input type="number" name="jumlah" value="1" min="1" :max="pinjamData.stok_tersedia" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <div class="mb-3">
                 <label class="block text-xs font-semibold text-gray-700 mb-1">Alasan / Keperluan Pinjam</label>
                 <textarea name="alasan_pinjam" placeholder="Contoh: Gladi bersih acara festival seni" required rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"></textarea>
             </div>
@@ -103,11 +124,11 @@
             <div class="grid grid-cols-2 gap-3 mb-6">
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Tgl Ambil / Mulai</label>
-                    <input type="date" name="tgl_pinjam" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                    <input type="date" name="tgl_pinjam" min="{{ date('Y-m-d') }}" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Tgl Pengembalian</label>
-                    <input type="date" name="tgl_kembali" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                    <input type="date" name="tgl_kembali" min="{{ date('Y-m-d') }}" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
                 </div>
             </div>
 
@@ -124,7 +145,7 @@
     <div @click.away="showModalReject = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
         <div class="flex justify-between items-center mb-4 border-b pb-3">
             <h3 class="text-base font-bold text-red-600">Tolak Pengajuan Peminjaman</h3>
-            <button @click="showModalReject = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
+            <button type="button" @click="showModalReject = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
         </div>
 
         <form method="POST" :action="'/peminjaman/' + rejectData.id + '/reject'">
@@ -154,7 +175,7 @@
     <div @click.away="showModalCancel = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
         <div class="flex justify-between items-center mb-4 border-b pb-3">
             <h3 class="text-base font-bold text-gray-900">Batalkan Pengajuan Peminjaman</h3>
-            <button @click="showModalCancel = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
+            <button type="button" @click="showModalCancel = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
         </div>
 
         <form method="POST" :action="'/peminjaman/' + cancelData.id + '/cancel'">
@@ -184,7 +205,7 @@
     <div @click.away="showModalProfile = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
         <div class="flex justify-between items-center mb-4 border-b pb-3">
             <h3 class="text-base font-bold text-gray-900">✏️ Edit Profil Admin Organisasi</h3>
-            <button @click="showModalProfile = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
+            <button type="button" @click="showModalProfile = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">&times;</button>
         </div>
 
         <form method="POST" action="{{ route('profile.update') }}">
@@ -214,6 +235,7 @@
         </form>
     </div>
 </div>
+
 <!-- ==================== MODAL KONFIRMASI LOGOUT ==================== -->
 <div x-show="showModalLogout" x-cloak x-transition class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
     <div @click.away="showModalLogout = false" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-gray-200 text-center">

@@ -8,25 +8,36 @@ use App\Models\Peminjaman;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    // SINKRONISASI OTOMATIS STATUS ALAT BERDASARKAN PEMINJAMAN AKTIF ('approved')
+    // SINKRONISASI OTOMATIS STOK & STATUS ALAT BERDASARKAN PEMINJAMAN AKTIF ('approved')
     private function syncStatusAlat(): void
     {
-        $alatDipakaiIds = Peminjaman::where('status', 'approved')
-            ->pluck('alat_id')
-            ->unique();
+        $totalDipinjamPerAlat = Peminjaman::where('status', 'approved')
+            ->select('alat_id', DB::raw('SUM(COALESCE(jumlah, 1)) as total_dipinjam'))
+            ->groupBy('alat_id')
+            ->pluck('total_dipinjam', 'alat_id');
 
-        // Pastikan alat yang sedang dipinjam berstatus 'dipakai'
-        Alat::whereIn('id', $alatDipakaiIds)
-            ->where('status', '!=', 'dipakai')
-            ->update(['status' => 'dipakai']);
+        Alat::all()->each(function ($alat) use ($totalDipinjamPerAlat) {
+            $stokTotal = $alat->stok_total ?? 1;
+            $dipinjam = (int) ($totalDipinjamPerAlat[$alat->id] ?? 0);
+            $stokTersedia = max(0, $stokTotal - $dipinjam);
+            $statusSeharusnya = $stokTersedia <= 0 ? 'dipakai' : 'tersedia';
 
-        // Pastikan alat yang tidak punya pinjaman 'approved' kembali berstatus 'tersedia'
-        Alat::whereNotIn('id', $alatDipakaiIds)
-            ->where('status', '!=', 'tersedia')
-            ->update(['status' => 'tersedia']);
+            if (
+                $alat->stok_total !== $stokTotal ||
+                $alat->stok_tersedia !== $stokTersedia ||
+                $alat->status !== $statusSeharusnya
+            ) {
+                $alat->update([
+                    'stok_total'    => $stokTotal,
+                    'stok_tersedia' => $stokTersedia,
+                    'status'        => $statusSeharusnya,
+                ]);
+            }
+        });
     }
 
     // MENGARAHKAN USER BERDASARKAN ROLE UTAMA
@@ -83,7 +94,7 @@ class DashboardController extends Controller
         }
 
         $request->validate([
-            'role' => 'required|in:mahasiswa,admin_ukm,super_admin',
+            'role'     => 'required|in:mahasiswa,admin_ukm,super_admin',
             'nama_ukm' => 'nullable|string|max:255',
         ]);
 
@@ -112,7 +123,7 @@ class DashboardController extends Controller
 
         $this->syncStatusAlat();
 
-        $alats = Alat::with('peminjamanAktif.user')
+        $alats = Alat::with('peminjamansAktif.user')
             ->where('user_id', $user->id)
             ->latest()
             ->get();
@@ -126,7 +137,7 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
-        $katalogAlats = Alat::with(['user', 'peminjamanAktif.user'])
+        $katalogAlats = Alat::with(['user', 'peminjamansAktif.user'])
             ->where('user_id', '!=', $user->id)
             ->latest()
             ->get();
@@ -158,7 +169,7 @@ class DashboardController extends Controller
 
         $this->syncStatusAlat();
 
-        $katalogAlats = Alat::with(['user', 'peminjamanAktif.user'])->latest()->get();
+        $katalogAlats = Alat::with(['user', 'peminjamansAktif.user'])->latest()->get();
         $pinjamanSaya = Peminjaman::with(['alat.user'])
             ->where('user_id', $user->id)
             ->latest()
