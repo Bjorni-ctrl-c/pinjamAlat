@@ -5,6 +5,7 @@ use App\Http\Controllers\AlatController;
 use App\Http\Controllers\PeminjamanController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AiRekomendasiController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -45,6 +46,9 @@ Route::middleware(['auth'])->group(function () {
 
     // Fitur Super Admin Ubah Role User
     Route::patch('/superadmin/user/{id}/role', [DashboardController::class, 'updateRole'])->name('superadmin.user.updateRole');
-});
+
+    // Fitur AI Rekomendasi Alat
+    Route::post('/ai/rekomendasi', [AiRekomendasiController::class, 'recommend'])->name('ai.rekomendasi');
+    });
 
 require __DIR__ . '/auth.php';
