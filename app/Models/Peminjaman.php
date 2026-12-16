@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Peminjaman extends Model
 {
@@ -43,14 +44,21 @@ class Peminjaman extends Model
             return;
         }
 
-        // Cek apakah masih ada transaksi berstatus 'approved' untuk alat ini
-        $sedangDipakai = self::where('alat_id', $this->alat_id)
-            ->where('status', 'approved')
-            ->exists();
+        $alat = Alat::find($this->alat_id);
+        if (!$alat) {
+            return;
+        }
 
-        // Otomatis sinkronkan kolom status di tabel alats
-        Alat::where('id', $this->alat_id)->update([
-            'status' => $sedangDipakai ? 'dipakai' : 'tersedia',
+        $stokTotal = $alat->stok_total ?? 1;
+        $totalDipinjam = (int) self::where('alat_id', $this->alat_id)
+            ->where('status', 'approved')
+            ->sum(DB::raw('COALESCE(jumlah, 1)'));
+
+        $stokTersedia = max(0, $stokTotal - $totalDipinjam);
+
+        $alat->update([
+            'stok_tersedia' => $stokTersedia,
+            'status'        => $stokTersedia <= 0 ? 'dipakai' : 'tersedia',
         ]);
     }
 

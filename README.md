@@ -47,34 +47,51 @@ PinjamAlat dikembangkan sebagai platform web terpusat untuk mengelola inventaris
 - **Pembatasan Akses Data Organisasi**  
   Setiap admin hanya dapat mengelola inventaris dan pengajuan peminjaman yang menjadi tanggung jawab organisasinya.
 
-- **Manajemen Inventaris (CRUD)**  
-  Menambahkan, melihat, mengubah, dan menghapus data alat milik organisasi.
+- **Manajemen Inventaris Multi-Unit (CRUD)**  
+  Menambahkan, melihat, mengubah, dan menghapus data alat lengkap dengan `stok_total`, `stok_tersedia`, deskripsi, dan foto alat.
 
 - **Pengelolaan Status Alat**  
-  Mengubah status ketersediaan alat melalui dashboard.
+  Mengubah status ketersediaan alat (`tersedia` / `dipakai`) secara manual melalui dashboard (terkunci otomatis saat ada peminjaman aktif).
 
-- **Persetujuan dan Penolakan Pengajuan**  
-  Menyetujui atau menolak pengajuan peminjaman yang masuk. Penolakan dilengkapi dengan catatan alasan.
+- **Persetujuan, Penolakan & Penolakan Antrean Otomatis**  
+  Menyetujui atau menolak pengajuan peminjaman yang masuk dengan catatan alasan. Saat disetujui, stok berkurang otomatis dan antrean `pending` lain yang melebihi sisa stok otomatis ditolak sistem.
 
-- **Penyelesaian Peminjaman**  
-  Menandai transaksi sebagai selesai setelah alat dikembalikan. Sistem kemudian memperbarui status alat sesuai aturan aplikasi.
+- **Proses Perpanjangan Waktu & Pengembalian**  
+  Meninjau surat pengajuan perpanjangan waktu (ACC/Tolak) dan menandai transaksi selesai saat alat dikembalikan sehingga stok bertambah kembali.
+
+- **Peminjaman Lintas UKM & Asisten AI**  
+  Admin UKM juga dapat meminjam alat milik UKM lain serta menggunakan **Asisten AI PinjamAlat** untuk rekomendasi paket alat.
 
 ### 2. Peminjam / Mahasiswa
 
-- **Katalog Inventaris Lintas Organisasi**  
-  Melihat daftar alat dari berbagai organisasi kampus beserta informasi ketersediaannya.
+- **Katalog Inventaris Lintas Organisasi & Pelacakan Stok Real-Time**  
+  Melihat daftar alat dari seluruh UKM kampus beserta rasio stok tersedia, detail alat, dan daftar peminjam aktif.
 
-- **Pencarian dan Filter Alat**  
-  Mencari alat berdasarkan nama atau kategori menggunakan Alpine.js.
+- **Asisten AI PinjamAlat (Google Gemini API)**  
+  Merekomendasikan paket alat yang tersedia dari katalog kampus berdasarkan deskripsi kebutuhan acara.
 
-- **Pengajuan Peminjaman**  
-  Mengajukan peminjaman melalui modal dengan mengisi keperluan kegiatan, tanggal pinjam, dan tanggal pengembalian.
+- **Pencarian Real-Time**  
+  Mencari alat berdasarkan nama barang, kategori, atau nama UKM menggunakan Alpine.js.
 
-- **Pembatalan Pengajuan**  
-  Membatalkan pengajuan yang masih berstatus `pending` dengan menyertakan alasan pembatalan.
+- **Pengajuan Peminjaman, Tambah Unit & Anti-Spam**  
+  Mengajukan peminjaman dengan jumlah unit, keperluan, dan periode tanggal. Peminjam aktif (`approved`) dapat langsung menambah unit melalui tombol **+ Tambah Unit** jika stok masih tersedia, dilindungi anti-spam 3 lapis.
 
-- **Integrasi WhatsApp**  
-  Menghubungi pengelola inventaris melalui tautan WhatsApp dengan pesan yang telah disiapkan secara otomatis.
+- **Perpanjangan Waktu & Upload Surat**  
+  Mengajukan perpanjangan tanggal kembali dengan melampirkan foto/scan surat pengajuan.
+
+- **Pembatalan Pengajuan & Integrasi WhatsApp**  
+  Membatalkan pengajuan `pending` serta menghubungi Admin UKM melalui tautan WhatsApp otomatis.
+
+### 3. Super Admin Kampus
+
+- **Kelola Pengguna & Role**  
+  Mengubah role akun (`mahasiswa`, `admin_ukm`, `super_admin`) serta menetapkan nama UKM.
+
+- **Monitoring Peminjaman & Daftar UKM**  
+  Memantau seluruh peminjaman aktif lintas UKM beserta status perpanjangannya dan melihat daftar UKM terdaftar.
+
+- **Audit Log System**  
+  Memantau 50 catatan aktivitas terbaru sistem secara real-time.
 
 ---
 
@@ -82,13 +99,14 @@ PinjamAlat dikembangkan sebagai platform web terpusat untuk mengelola inventaris
 
 | Komponen | Teknologi |
 |---|---|
-| Backend Framework | Laravel 11 |
-| Bahasa Pemrograman Backend | PHP 8.2+ |
+| Backend Framework | Laravel 13 |
+| Bahasa Pemrograman Backend | PHP 8.3+ |
 | Arsitektur Aplikasi | Model-View-Controller (MVC) |
 | Database | MySQL |
 | Template Engine | Laravel Blade |
 | CSS Framework | Tailwind CSS |
 | JavaScript Interactivity | Alpine.js |
+| Kecerdasan Buatan (AI) | Google Gemini API (`gemini-2.5-flash`) |
 | Autentikasi | Laravel Breeze |
 | Build Tool | Vite |
 | Version Control | Git |
@@ -107,19 +125,19 @@ Sistem menerapkan otorisasi berbasis peran untuk membedakan hak akses admin dan 
 
 ## 🗄️ Rancangan Basis Data
 
-PinjamAlat menggunakan tiga tabel utama yang saling terhubung melalui relasi database dan Eloquent ORM.
+PinjamAlat menggunakan empat tabel utama yang saling terhubung melalui relasi database dan Eloquent ORM.
 
 ### Diagram Relasi Tabel
 
 ```text
-┌──────────────────┐
-│      users       │
-├──────────────────┤
-│ id (PK)          │
-│ name             │
-│ email            │
-│ role             │
-│ nama_ukm         │
+┌──────────────────┐         ┌──────────────────┐
+│      users       │ 1:N     │  activity_logs   │
+├──────────────────┼────────►├──────────────────┤
+│ id (PK)          │         │ id (PK)          │
+│ name             │         │ user_id (FK)     │
+│ email            │         │ description      │
+│ role             │         │ timestamps       │
+│ nama_ukm         │         └──────────────────┘
 │ no_hp            │
 │ timestamps       │
 └────────┬─────────┘
@@ -133,32 +151,42 @@ PinjamAlat menggunakan tiga tabel utama yang saling terhubung melalui relasi dat
 │ user_id (FK)     │
 │ nama_alat        │
 │ kategori         │
+│ stok_total       │
+│ stok_tersedia    │
+│ deskripsi        │
+│ foto_path        │
 │ status           │
 │ timestamps       │
 └────────┬─────────┘
          │
          │ 1:N
          ▼
-┌──────────────────┐
-│   peminjamans    │
-├──────────────────┤
-│ id (PK)          │
-│ user_id (FK)     │
-│ alat_id (FK)     │
-│ alasan_pinjam    │
-│ tgl_pinjam       │
-│ tgl_kembali      │
-│ status           │
-│ catatan_penolakan│
-│ timestamps       │
-└──────────────────┘
+┌──────────────────────┐
+│      peminjaman      │
+├──────────────────────┤
+│ id (PK)              │
+│ user_id (FK)         │
+│ alat_id (FK)         │
+│ jumlah               │
+│ alasan_pinjam        │
+│ tgl_pinjam           │
+│ tgl_kembali          │
+│ status               │
+│ catatan_penolakan    │
+│ tgl_pengajuan_kembali│
+│ alasan_perpanjangan  │
+│ surat_perpanjangan   │
+│ status_perpanjangan  │
+│ timestamps           │
+└──────────────────────┘
 ```
 
 **Keterangan relasi:**
 
-- `users` ke `alats`: satu pengguna pengelola dapat memiliki banyak data alat.
-- `alats` ke `peminjamans`: satu alat dapat memiliki banyak catatan transaksi peminjaman sepanjang waktu.
-- `users` ke `peminjamans`: pengguna dapat mengajukan beberapa transaksi peminjaman.
+- `users` ke `alats`: satu pengguna pengelola (`admin_ukm`) dapat memiliki banyak data alat.
+- `alats` ke `peminjaman`: satu alat dapat memiliki banyak catatan transaksi peminjaman sepanjang waktu.
+- `users` ke `peminjaman`: pengguna dapat mengajukan beberapa transaksi peminjaman.
+- `users` ke `activity_logs`: mencatat aktivitas penting pengguna untuk keperluan audit.
 
 > **Catatan:** Struktur diagram di atas merupakan gambaran konseptual berdasarkan kolom yang dicantumkan. Pastikan kembali nama kolom dan foreign key sesuai dengan migration aktual proyek.
 
@@ -248,7 +276,7 @@ Panduan ini digunakan untuk menjalankan aplikasi di lingkungan pengembangan loka
 
 Pastikan perangkat telah memiliki:
 
-- PHP 8.2 atau versi yang kompatibel dengan proyek.
+- PHP 8.3 atau versi yang kompatibel dengan proyek.
 - Composer.
 - Node.js dan npm.
 - MySQL atau MariaDB yang kompatibel.
@@ -291,14 +319,17 @@ DB_PORT=3306
 DB_DATABASE=db_pinjamalat
 DB_USERNAME=root
 DB_PASSWORD=
+
+GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-Buat database bernama `db_pinjamalat` melalui phpMyAdmin atau MySQL sebelum menjalankan migration.
+Buat database bernama `db_pinjamalat` melalui phpMyAdmin atau MySQL sebelum menjalankan migration, dan isi `GEMINI_API_KEY` untuk mengaktifkan fitur Asisten AI PinjamAlat.
 
-### 4. Generate Application Key
+### 4. Generate Application Key & Storage Link
 
 ```bash
 php artisan key:generate
+php artisan storage:link
 ```
 
 ### 5. Jalankan Migration dan Seeder
@@ -341,10 +372,11 @@ Gunakan akun yang tersedia dari seeder apabila proyek telah menyediakan akun dem
 
 PinjamAlat dirancang dengan memperhatikan pembatasan akses berdasarkan peran dan kepemilikan data.
 
-- **Role-Based Authorization:** membedakan hak akses admin dan peminjam.
-- **Data Scoping:** membatasi pengelolaan inventaris berdasarkan organisasi yang menjadi tanggung jawab admin.
-- **Validasi Input:** memastikan data pengajuan dan inventaris sesuai aturan aplikasi.
-- **Kontrol Status Transaksi:** membatasi perubahan status sesuai alur peminjaman.
+- **Role-Based Authorization:** membedakan hak akses `super_admin`, `admin_ukm`, dan `mahasiswa`.
+- **Data Scoping:** membatasi pengelolaan inventaris berdasarkan organisasi yang menjadi tanggung jawab admin serta mencegah admin meminjam alat milik UKM sendiri.
+- **Anti-Spam 3 Lapis:** rate limit 3 pengajuan per 60 detik (`RateLimiter`), maksimal 1 pengajuan `pending` per alat, dan maksimal 5 pengajuan `pending` aktif per user.
+- **Integritas Transaksi & Stok:** menggunakan `DB::transaction` dan `lockForUpdate()` saat persetujuan dan pengembalian untuk mencegah race condition.
+- **Audit Log:** mencatat aktivitas penting sistem ke tabel `activity_logs`.
 
 Implementasi keamanan harus tetap diverifikasi melalui middleware, policy, controller, dan validasi pada kode aplikasi.
 
@@ -358,7 +390,10 @@ Implementasi keamanan harus tetap diverifikasi melalui middleware, policy, contr
 - [x] Penolakan pengajuan dengan catatan.
 - [x] Pembatalan pengajuan oleh peminjam.
 - [x] Integrasi komunikasi melalui WhatsApp.
-- [ ] **Integrasi Google Gemini API:** asisten AI untuk membantu pencarian alat menggunakan bahasa alami.
+- [x] **Integrasi Google Gemini API:** asisten AI untuk membantu pencarian alat menggunakan bahasa alami (tersedia di Portal Mahasiswa & Dashboard Admin UKM).
+- [x] **Manajemen Stok Multi-Unit & Tambah Unit:** pelacakan stok tersedia otomatis dan opsi tambah unit pada pinjaman aktif.
+- [x] **Perpanjangan Waktu Peminjaman:** pengajuan perpanjangan disertai unggah surat dan persetujuan Admin UKM.
+- [x] **Super Admin Kampus & Audit Log:** pengelolaan role pengguna, monitoring global, dan log aktivitas.
 - [ ] **QR Code Verification:** tiket QR Code untuk mendukung proses serah terima alat.
 - [ ] **Kalender Ketersediaan:** visualisasi jadwal peminjaman untuk membantu mengidentifikasi bentrok jadwal.
 - [ ] **Notifikasi Terintegrasi:** pemberitahuan perubahan status pengajuan kepada pihak terkait.

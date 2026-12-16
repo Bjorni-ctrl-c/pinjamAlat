@@ -24,8 +24,10 @@ class AiRekomendasiController extends Controller
             ], 500);
         }
 
-        // Ambil seluruh inventaris UKM beserta pemiliknya
-        $daftarAlat = Alat::with('user:id,name,nama_ukm')->get();
+        // Ambil inventaris UKM (kecualikan milik sendiri jika Admin UKM)
+        $daftarAlat = Alat::with('user:id,name,nama_ukm')
+            ->when(auth()->user()?->isAdminUkm(), fn ($q) => $q->where('user_id', '!=', auth()->id()))
+            ->get();
 
         if ($daftarAlat->isEmpty()) {
             return response()->json([
@@ -112,6 +114,7 @@ PROMPT;
                         'nama_alat'       => $alat->nama_alat,
                         'kategori'        => $alat->kategori ?? 'Umum',
                         'status'          => strtolower(trim($alat->status)) === 'tersedia' ? 'tersedia' : 'dipakai',
+                        'stok_tersedia'   => $alat->stok_tersedia ?? (strtolower(trim($alat->status)) === 'tersedia' ? 1 : 0),
                         'nama_organisasi' => $alat->user->nama_ukm ?? $alat->user->name ?? 'Kampus',
                         'foto_path'       => $alat->foto_path,
                         'alasan'          => $item['alasan'] ?? 'Direkomendasikan untuk kegiatan ini.',

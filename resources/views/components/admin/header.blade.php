@@ -16,7 +16,7 @@
             ✏️ Edit Profil
         </button>
 
-        <button type="button" @click="showModalLogout = true" class="px-4 py-1.5 border border-gray-300 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition shadow-sm">
+        <button type="button" @click="showModalLogout = true" class="px-4 py-1.5 border border-gray-300 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 bg-white hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition shadow-sm">
             Keluar
         </button>
     </div>

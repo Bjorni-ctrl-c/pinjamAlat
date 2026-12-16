@@ -4,6 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Dashboard Admin UKM - {{ config('app.name', 'PinjamAlat') }}</title>
 
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
@@ -32,7 +33,7 @@
     showModalProfile: false,
     showModalTambahAlat: false,
     showModalEditAlat: false,
-    editData: { id: '', nama_alat: '', kategori: '', stok_total: 1 },
+    editData: { id: '', nama_alat: '', kategori: '', stok_total: 1, deskripsi: '' },
     pinjamData: { id: '', nama_alat: '', nama_organisasi: '', stok_tersedia: 1 },
     rejectData: { id: '', nama_alat: '' },
     cancelData: { id: '', nama_alat: '' },
@@ -420,7 +421,7 @@
                                             </button>
                                         </form>
 
-                                        <button @click="editData = { id: '{{ $alat->id }}', nama_alat: '{{ addslashes($alat->nama_alat) }}', kategori: '{{ addslashes($alat->kategori) }}', stok_total: {{ $stokTotal }} }; showModalEditAlat = true" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg transition shadow-sm">
+                                        <button @click="editData = { id: '{{ $alat->id }}', nama_alat: '{{ addslashes($alat->nama_alat) }}', kategori: '{{ addslashes($alat->kategori) }}', stok_total: {{ $stokTotal }}, deskripsi: '{{ addslashes($alat->deskripsi ?? '') }}' }; showModalEditAlat = true" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg transition shadow-sm">
                                             Edit
                                         </button>
 
@@ -461,14 +462,17 @@
                     </div>
                 </div>
 
+                <x-ai-rekomendasi />
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                     @forelse ($katalogAlats as $katalog)
                     @php
                     $katalogStokTotal = $katalog->stok_total ?? 1;
                     $katalogStokTersedia = $katalog->stok_tersedia ?? (strtolower($katalog->status) === 'tersedia' ? 1 : 0);
                     $katalogTersedia = $katalogStokTersedia > 0 && strtolower($katalog->status) === 'tersedia';
+                    $katalogNamaUkm = $katalog->user->nama_ukm ?? $katalog->user->name ?? '';
                     @endphp
-                    <div x-show="searchQuery === '' || '{{ strtolower(addslashes($katalog->nama_alat)) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalog->kategori ?? '')) }}'.includes(searchQuery.toLowerCase())"
+                    <div x-show="searchQuery === '' || '{{ strtolower(addslashes($katalog->nama_alat)) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalog->kategori ?? '')) }}'.includes(searchQuery.toLowerCase()) || '{{ strtolower(addslashes($katalogNamaUkm)) }}'.includes(searchQuery.toLowerCase())"
                         class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
                         <div>
                             <div class="w-full h-36 bg-gray-50 rounded-xl mb-3 overflow-hidden border border-gray-100 flex items-center justify-center relative">
@@ -510,11 +514,15 @@
                             </a>
                             @endif
 
-                            <!-- TRACKING PEMINJAM SAAT BARANG DIPAKAI -->
-                            @if ($katalog->peminjamanAktif)
-                            <div class="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-0.5">
-                                <p>Dipinjam oleh: <span class="font-bold">{{ $katalog->peminjamanAktif->user->name ?? 'Mahasiswa' }}</span> ({{ $katalog->peminjamanAktif->jumlah ?? 1 }} unit)</p>
-                                <p class="text-amber-700">Estimasi kembali: <span class="font-semibold">{{ \Carbon\Carbon::parse($katalog->peminjamanAktif->tgl_kembali)->format('d M Y') }}</span></p>
+                            <!-- TRACKING SEMUA PEMINJAM AKTIF -->
+                            @if ($katalog->peminjamansAktif && $katalog->peminjamansAktif->count() > 0)
+                            <div class="mb-3 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-1.5">
+                                @foreach ($katalog->peminjamansAktif as $aktif)
+                                <div class="{{ !$loop->last ? 'pb-1.5 border-b border-amber-200/70' : '' }}">
+                                    <p>Dipinjam: <span class="font-bold">{{ $aktif->user->name ?? 'Mahasiswa' }}</span> ({{ $aktif->jumlah ?? 1 }} unit)</p>
+                                    <p class="text-amber-700">Kembali: <span class="font-semibold">{{ \Carbon\Carbon::parse($aktif->tgl_kembali)->format('d M Y') }}</span></p>
+                                </div>
+                                @endforeach
                             </div>
                             @endif
                         </div>
@@ -586,9 +594,25 @@
                                         </button>
                                     </div>
                                     @elseif ($pinjaman->status === 'approved')
-                                    <span class="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-full">Disetujui</span>
+                                    <div class="flex flex-col gap-2">
+                                        <span class="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-full w-fit">Disetujui</span>
+                                        @if ($pinjaman->alat && ($pinjaman->alat->stok_tersedia ?? 0) > 0)
+                                        <button type="button"
+                                            @click="pinjamData = { id: '{{ $pinjaman->alat->id }}', nama_alat: '{{ addslashes($pinjaman->alat->nama_alat) }}', nama_organisasi: '{{ addslashes($pinjaman->alat->user->nama_ukm ?? $pinjaman->alat->user->name ?? '') }}', stok_tersedia: {{ $pinjaman->alat->stok_tersedia }} }; showModalPinjam = true"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold rounded-lg transition w-fit">
+                                            + Tambah Unit (Sisa {{ $pinjaman->alat->stok_tersedia }})
+                                        </button>
+                                        @endif
+                                    </div>
                                     @elseif ($pinjaman->status === 'rejected')
-                                    <span class="px-3 py-1 bg-red-50 text-red-700 border border-red-200 text-xs font-semibold rounded-full">Ditolak</span>
+                                    <div>
+                                        <span class="px-3 py-1 bg-red-50 text-red-700 border border-red-200 text-xs font-semibold rounded-full">Ditolak</span>
+                                        @if ($pinjaman->catatan_penolakan)
+                                        <p class="text-[11px] text-red-600 mt-1 italic">"{{ $pinjaman->catatan_penolakan }}"</p>
+                                        @endif
+                                    </div>
+                                    @elseif ($pinjaman->status === 'canceled')
+                                    <span class="px-3 py-1 bg-gray-100 text-gray-600 border border-gray-200 text-xs font-semibold rounded-full">Dibatalkan</span>
                                     @else
                                     <span class="px-3 py-1 bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold rounded-full">Selesai</span>
                                     @endif

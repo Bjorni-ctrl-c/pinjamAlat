@@ -6,11 +6,21 @@ use App\Models\ActivityLog;
 use App\Models\Alat;
 use App\Models\Peminjaman;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 
 class PeminjamanController extends Controller
 {
     public function store(Request $request)
     {
+        // Anti-spam lapis 1: Rate limit maksimal 3 pengajuan per menit per user
+        $rateLimitKey = 'peminjaman:' . auth()->id();
+        if (RateLimiter::tooManyAttempts($rateLimitKey, 3)) {
+            $detik = RateLimiter::availableIn($rateLimitKey);
+            return back()->with('error', "Terlalu banyak pengajuan dalam waktu singkat. Coba lagi dalam {$detik} detik.");
+        }
+
         $alat = Alat::findOrFail($request->alat_id);
         $stokTersedia = $alat->stok_tersedia ?? (strtolower(trim($alat->status ?? '')) === 'tersedia' ? 1 : 0);
 
@@ -34,15 +44,27 @@ class PeminjamanController extends Controller
             return back()->with('error', 'Stok alat ini tidak mencukupi atau sedang tidak tersedia.');
         }
 
-        // Validasi anti-spam: cek pengajuan pending/approved pada alat yang sama
-        $adaPeminjamanAktif = Peminjaman::where('user_id', auth()->id())
+        // Anti-spam lapis 2: cegah pengajuan pending ganda pada alat yang sama
+        // (tetap izinkan pengajuan baru jika pinjaman sebelumnya sudah 'approved' dan stok masih tersedia)
+        $adaPengajuanPending = Peminjaman::where('user_id', auth()->id())
             ->where('alat_id', $alat->id)
-            ->whereIn('status', ['pending', 'approved'])
+            ->where('status', 'pending')
             ->exists();
 
-        if ($adaPeminjamanAktif) {
-            return back()->with('error', 'Anda masih memiliki pengajuan pending atau sedang meminjam alat yang sama.');
+        if ($adaPengajuanPending) {
+            return back()->with('error', 'Anda masih memiliki pengajuan pending untuk alat yang sama. Tunggu persetujuan atau batalkan terlebih dahulu.');
         }
+
+        // Anti-spam lapis 3: batasi maksimal 5 pengajuan pending aktif per user (lintas semua alat)
+        $totalPendingUser = Peminjaman::where('user_id', auth()->id())
+            ->where('status', 'pending')
+            ->count();
+
+        if ($totalPendingUser >= 5) {
+            return back()->with('error', 'Anda sudah memiliki 5 pengajuan yang masih menunggu persetujuan. Tunggu diproses atau batalkan salah satu terlebih dahulu.');
+        }
+
+        RateLimiter::hit($rateLimitKey, 60);
 
         $peminjaman = Peminjaman::create([
             'user_id'       => auth()->id(),
@@ -61,45 +83,43 @@ class PeminjamanController extends Controller
 
     public function approve($id)
     {
-        $peminjaman = Peminjaman::with(['alat', 'user'])->findOrFail($id);
-        $alat = $peminjaman->alat;
+        return DB::transaction(function () use ($id) {
+            $peminjaman = Peminjaman::with(['alat', 'user'])->lockForUpdate()->findOrFail($id);
+            $alat = Alat::lockForUpdate()->findOrFail($peminjaman->alat_id);
 
-        if ($alat->user_id !== auth()->id()) {
-            abort(403, 'Anda tidak berhak menyetujui peminjaman alat milik UKM lain.');
-        }
+            if ($alat->user_id !== auth()->id()) {
+                abort(403, 'Anda tidak berhak menyetujui peminjaman alat milik UKM lain.');
+            }
 
-        if ($peminjaman->status !== 'pending') {
-            return back()->with('error', 'Pengajuan ini sudah diproses sebelumnya.');
-        }
+            if ($peminjaman->status !== 'pending') {
+                return back()->with('error', 'Pengajuan ini sudah diproses sebelumnya.');
+            }
 
-        $jumlahDipinjam = $peminjaman->jumlah ?? 1;
-        $stokTersedia = $alat->stok_tersedia ?? (strtolower(trim($alat->status ?? '')) === 'tersedia' ? 1 : 0);
+            $jumlahDipinjam = $peminjaman->jumlah ?? 1;
+            $stokTersedia = $alat->stok_tersedia ?? (strtolower(trim($alat->status ?? '')) === 'tersedia' ? 1 : 0);
 
-        if ($stokTersedia < $jumlahDipinjam) {
-            return back()->with('error', "Gagal menyetujui. Sisa stok tersedia hanya {$stokTersedia} unit.");
-        }
+            if ($stokTersedia < $jumlahDipinjam) {
+                return back()->with('error', "Gagal menyetujui. Sisa stok tersedia hanya {$stokTersedia} unit.");
+            }
 
-        $sisaStok = max(0, $stokTersedia - $jumlahDipinjam);
+            $sisaStok = max(0, $stokTersedia - $jumlahDipinjam);
 
-        $peminjaman->update(['status' => 'approved']);
-        $alat->update([
-            'stok_tersedia' => $sisaStok,
-            'status'        => $sisaStok <= 0 ? 'dipakai' : 'tersedia',
-        ]);
+            $peminjaman->update(['status' => 'approved']);
 
-        // Tolak otomatis antrean pending lain yang jumlah permintaannya melebihi sisa stok saat ini
-        Peminjaman::where('alat_id', $peminjaman->alat_id)
-            ->where('id', '!=', $peminjaman->id)
-            ->where('status', 'pending')
-            ->where('jumlah', '>', $sisaStok)
-            ->update([
-                'status'            => 'rejected',
-                'catatan_penolakan' => 'Sisa stok alat sudah tidak mencukupi karena telah disetujui untuk peminjam lain.',
-            ]);
+            // Tolak otomatis antrean pending lain yang jumlah permintaannya melebihi sisa stok saat ini
+            Peminjaman::where('alat_id', $peminjaman->alat_id)
+                ->where('id', '!=', $peminjaman->id)
+                ->where('status', 'pending')
+                ->where('jumlah', '>', $sisaStok)
+                ->update([
+                    'status'            => 'rejected',
+                    'catatan_penolakan' => 'Sisa stok alat sudah tidak mencukupi karena telah disetujui untuk peminjam lain.',
+                ]);
 
-        ActivityLog::record("Menyetujui peminjaman ID #{$peminjaman->id} ({$alat->nama_alat} - {$jumlahDipinjam} unit) untuk {$peminjaman->user->name}");
+            ActivityLog::record("Menyetujui peminjaman ID #{$peminjaman->id} ({$alat->nama_alat} - {$jumlahDipinjam} unit) untuk {$peminjaman->user->name}");
 
-        return back()->with('success', "Pengajuan peminjaman ({$jumlahDipinjam} unit) berhasil disetujui!");
+            return back()->with('success', "Pengajuan peminjaman ({$jumlahDipinjam} unit) berhasil disetujui!");
+        });
     }
 
     public function reject(Request $request, $id)
@@ -108,6 +128,10 @@ class PeminjamanController extends Controller
 
         if ($peminjaman->alat->user_id !== auth()->id()) {
             abort(403, 'Anda tidak berhak menolak peminjaman alat milik UKM lain.');
+        }
+
+        if ($peminjaman->status !== 'pending') {
+            return back()->with('error', 'Pengajuan ini sudah diproses sebelumnya.');
         }
 
         $peminjaman->update([
@@ -139,28 +163,24 @@ class PeminjamanController extends Controller
 
     public function selesai($id)
     {
-        $peminjaman = Peminjaman::with(['alat', 'user'])->findOrFail($id);
-        $alat = $peminjaman->alat;
+        return DB::transaction(function () use ($id) {
+            $peminjaman = Peminjaman::with(['alat', 'user'])->lockForUpdate()->findOrFail($id);
+            $alat = $peminjaman->alat;
 
-        if ($alat->user_id !== auth()->id()) {
-            abort(403, 'Anda tidak berhak menyelesaikan peminjaman alat milik UKM lain.');
-        }
+            if ($alat->user_id !== auth()->id()) {
+                abort(403, 'Anda tidak berhak menyelesaikan peminjaman alat milik UKM lain.');
+            }
 
-        $peminjaman->update(['status' => 'selesai']);
+            if ($peminjaman->status !== 'approved') {
+                return back()->with('error', 'Hanya peminjaman aktif yang dapat ditandai selesai.');
+            }
 
-        if ($alat) {
-            $jumlahKembali = $peminjaman->jumlah ?? 1;
-            $stokBaru = min($alat->stok_total ?? 1, ($alat->stok_tersedia ?? 0) + $jumlahKembali);
+            $peminjaman->update(['status' => 'selesai']);
 
-            $alat->update([
-                'stok_tersedia' => $stokBaru,
-                'status'        => $stokBaru > 0 ? 'tersedia' : 'dipakai',
-            ]);
-        }
+            ActivityLog::record("Menyelesaikan peminjaman ID #{$peminjaman->id} ({$alat->nama_alat}) dari {$peminjaman->user->name}");
 
-        ActivityLog::record("Menyelesaikan peminjaman ID #{$peminjaman->id} ({$alat->nama_alat}) dari {$peminjaman->user->name}");
-
-        return back()->with('success', 'Barang telah dikembalikan. Stok alat berhasil diperbarui.');
+            return back()->with('success', 'Barang telah dikembalikan. Stok alat berhasil diperbarui.');
+        });
     }
 
     // ==================== FITUR PERPANJANGAN PEMINJAMAN ====================
@@ -181,6 +201,10 @@ class PeminjamanController extends Controller
         ], [
             'tgl_pengajuan_kembali.after' => 'Tanggal pengembalian baru harus setelah tanggal kembali sebelumnya (' . \Carbon\Carbon::parse($peminjaman->tgl_kembali)->format('d M Y') . ').',
         ]);
+
+        if ($peminjaman->surat_perpanjangan && Storage::disk('public')->exists($peminjaman->surat_perpanjangan)) {
+            Storage::disk('public')->delete($peminjaman->surat_perpanjangan);
+        }
 
         $pathSurat = $request->file('surat_perpanjangan')->store('surat_perpanjangan', 'public');
 
@@ -205,6 +229,10 @@ class PeminjamanController extends Controller
             abort(403, 'Anda tidak berhak memproses perpanjangan alat milik UKM lain.');
         }
 
+        if ($peminjaman->status_perpanjangan !== 'pending') {
+            return back()->with('error', 'Pengajuan perpanjangan ini sudah diproses sebelumnya.');
+        }
+
         if ($peminjaman->tgl_pengajuan_kembali) {
             $peminjaman->update([
                 'tgl_kembali'         => $peminjaman->tgl_pengajuan_kembali,
@@ -224,6 +252,10 @@ class PeminjamanController extends Controller
 
         if ($peminjaman->alat->user_id !== auth()->id()) {
             abort(403, 'Anda tidak berhak memproses perpanjangan alat milik UKM lain.');
+        }
+
+        if ($peminjaman->status_perpanjangan !== 'pending') {
+            return back()->with('error', 'Pengajuan perpanjangan ini sudah diproses sebelumnya.');
         }
 
         $peminjaman->update([
