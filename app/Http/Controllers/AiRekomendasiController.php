@@ -98,7 +98,8 @@ PROMPT;
             }
 
             $rawText = data_get($response->json(), 'candidates.0.content.parts.0.text', '{}');
-            $aiData  = json_decode($rawText, true);
+            $cleanJson = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($rawText));
+            $aiData  = json_decode($cleanJson, true);
 
             // Cocokkan ulang ID dari AI dengan data Eloquent asli agar data UI 100% akurat
             $alatById = $daftarAlat->keyBy('id');

@@ -11,9 +11,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
     <script src="https://cdn.tailwindcss.com"></script>
-    @endif
-
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    @endif
     <style>
         [x-cloak] {
             display: none !important;
@@ -421,7 +420,7 @@
                                             </button>
                                         </form>
 
-                                        <button @click="editData = { id: '{{ $alat->id }}', nama_alat: '{{ addslashes($alat->nama_alat) }}', kategori: '{{ addslashes($alat->kategori) }}', stok_total: {{ $stokTotal }}, deskripsi: '{{ addslashes($alat->deskripsi ?? '') }}' }; showModalEditAlat = true" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg transition shadow-sm">
+                                        <button @click="editData = {{ Js::from(['id' => $alat->id, 'nama_alat' => $alat->nama_alat, 'kategori' => $alat->kategori, 'stok_total' => $stokTotal, 'deskripsi' => $alat->deskripsi ?? '']) }}; showModalEditAlat = true" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg transition shadow-sm">
                                             Edit
                                         </button>
 

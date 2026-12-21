@@ -12,8 +12,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
     <script src="https://cdn.tailwindcss.com"></script>
-    @endif
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    @endif
     <style>
         [x-cloak] {
             display: none !important;

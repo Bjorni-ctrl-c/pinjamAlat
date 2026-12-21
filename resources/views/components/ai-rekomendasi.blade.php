@@ -15,13 +15,21 @@
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
                 },
                 body: JSON.stringify({ kebutuhan: this.aiPrompt })
             });
-            const data = await res.json();
+            const raw = await res.text();
+            let data = {};
+            try {
+                data = raw ? JSON.parse(raw) : {};
+            } catch (e) {
+                data = {};
+            }
             if (!res.ok) {
-                this.aiError = data.message || 'Gagal mendapatkan rekomendasi AI.';
+                this.aiError = data.message || `Gagal mendapatkan rekomendasi AI (HTTP ${res.status}).`;
+            } else if (!data.ringkasan && !Array.isArray(data.rekomendasi)) {
+                this.aiError = 'Respons AI tidak valid. Silakan coba lagi.';
             } else {
                 this.aiResult = data;
             }
